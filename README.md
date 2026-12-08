@@ -48,6 +48,16 @@ validar -- desligamento -> calcular_revogacao
   centraliza a gravação. Resultados são gravados por acesso, sem depender de
   agregação de saídas do modelo.
 
+### Trilha de auditoria
+
+[esteira/auditoria.py](esteira/auditoria.py), `AuditoriaPlugin`, registra
+mensagens, perguntas `RequestInput` e erros dos eventos ADK. As funções do
+workflow gravam explicitamente a extração, a política e a decisão do gestor;
+os clientes gravam cada tentativa HTTP (sistema, operação, recurso, tentativa,
+status e resposta). A extração não depende de o plugin receber a saída do
+agente como saída de nó. `Repositorio.trilha` ordena pelo contador persistido
+e devolve itens com `horario`, `etapa` e `detalhe`.
+
 ### Particularidades do ADK e contornos
 
 - [scripts/spike_workflow.py](scripts/spike_workflow.py) comprovou os quatro

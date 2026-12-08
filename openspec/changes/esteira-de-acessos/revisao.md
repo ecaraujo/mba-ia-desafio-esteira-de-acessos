@@ -1,5 +1,15 @@
 # Autoconferência do implementador
 
+## Grupo 7 — Auditoria
+
+- `uv run python scripts/testar_auditoria.py`: código 0, 21 itens em disco
+  para Tiago, incluindo extração, pergunta, decisão positiva e chamadas.
+- Itens ordenados, cada um com exatamente horario/etapa/detalhe; reabrir
+  o repositório recuperou todos os itens sem mudança.
+- Plugin registra mensagens, pausas e erros; código grava explicitamente
+  os fatos de negócio e cada tentativa HTTP. README conferido por importação.
+- Desvios e dúvidas: nenhum.
+
 ## Grupo 6 — Workflow e persistência
 
 - Pedido fictício e trilha recuperados por um segundo processo: código 0.

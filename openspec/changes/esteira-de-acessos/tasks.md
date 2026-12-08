@@ -52,8 +52,8 @@
 
 ## 7. Trilha de auditoria
 
-- [ ] 7.1 Implementar `AuditoriaPlugin(BasePlugin)` (mensagens do usuário, eventos `RequestInput`, erros) e as gravações explícitas em código (pedido estruturado, lista da política, decisão do gestor, cada tentativa HTTP com sistema, operação, recurso, tentativa, status e resultado); verificar que a trilha do Tiago traz o pedido estruturado, a decisão e as chamadas
-- [ ] 7.2 Documentar no README (Arquitetura) a divisão plugin × código e o motivo (a saída do agente não chega ao plugin como saída de nó); verificar a coerência com o código
+- [x] 7.1 Implementar `AuditoriaPlugin(BasePlugin)` (mensagens do usuário, eventos `RequestInput`, erros) e as gravações explícitas em código (pedido estruturado, lista da política, decisão do gestor, cada tentativa HTTP com sistema, operação, recurso, tentativa, status e resultado); verificar que a trilha do Tiago traz o pedido estruturado, a decisão e as chamadas
+- [x] 7.2 Documentar no README (Arquitetura) a divisão plugin × código e o motivo (a saída do agente não chega ao plugin como saída de nó); verificar a coerência com o código
 - [ ] 7.3 [Revisão] Conferir que a trilha está toda em disco e ordenada, e que cada item tem `horario`, `etapa` e `detalhe`
 
 ## 8. API e retomada
