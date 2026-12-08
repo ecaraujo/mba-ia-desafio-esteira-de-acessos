@@ -1,0 +1,61 @@
+# api-de-pedidos Specification
+
+## Purpose
+
+Expõe ao RH e aos gestores, em `http://localhost:8000`, o contrato HTTP exato do enunciado para abrir pedidos, responder pendências e consultar pedidos e trilhas.
+
+## Requirements
+
+### Requirement: Objeto de pedido
+As rotas `POST /pedidos`, `POST /pedidos/{pedido_id}/respostas` e `GET /pedidos/{pedido_id}` SHALL devolver o mesmo objeto JSON com exatamente os campos `pedido_id`, `situacao`, `pendencia`, `pedido` e `acessos`. `situacao` é `aguardando_resposta`, `concluido` ou `falhou`; `pendencia` é `null` ou um objeto com `id`, `tipo` (`dado_faltante` ou `aprovacao`) e `mensagem`; `acessos` tem `criados` e `revogados`.
+
+#### Scenario: Pedido concluído
+- **WHEN** `GET /pedidos/{id}` é chamado para a Carla
+- **THEN** a resposta é 200 com `situacao: "concluido"`, `pendencia: null`, `pedido` com tipo, pessoa, time, cargo e nível, e `acessos.criados` com itens que identificam sistema e recurso
+
+#### Scenario: Pendência de aprovação
+- **WHEN** a pendência é de aprovação
+- **THEN** o objeto `pendencia` também traz o gestor responsável e os acessos sensíveis em questão
+
+### Requirement: Abrir pedido
+`POST /pedidos` com `{"texto": "..."}` SHALL responder 201 com o objeto de pedido quando o pedido conclui ou para esperando resposta humana.
+
+#### Scenario: Abertura que precisa de resposta
+- **WHEN** o RH envia o texto do Rodrigo sem time
+- **THEN** a resposta é 201 com `situacao: "aguardando_resposta"` e `pendencia.tipo: "dado_faltante"`
+
+#### Scenario: Corpo inválido
+- **WHEN** o corpo não tem `texto`
+- **THEN** a resposta é 422
+
+### Requirement: Responder pendência
+`POST /pedidos/{pedido_id}/respostas` com `{"pendencia_id": "...", "resposta": {...}}` SHALL responder 200 com o objeto de pedido atualizado. A resposta é `{"texto": "..."}` para `dado_faltante` e `{"aprovado": true|false}` para `aprovacao`.
+
+#### Scenario: Pendência inexistente
+- **WHEN** o `pendencia_id` não é a pendência aberta do pedido
+- **THEN** a resposta é 409 e nada muda
+
+#### Scenario: Pedido inexistente
+- **WHEN** o `pedido_id` não existe
+- **THEN** a resposta é 404
+
+### Requirement: Consultar pedido e trilha
+`GET /pedidos/{pedido_id}` SHALL responder 200 com o objeto de pedido, e `GET /pedidos/{pedido_id}/trilha` SHALL responder 200 com a lista ordenada de itens com `horario`, `etapa` e `detalhe`. Ambos respondem 404 para pedido inexistente.
+
+#### Scenario: Trilha de pedido inexistente
+- **WHEN** `GET /pedidos/nao-existe/trilha` é chamado
+- **THEN** a resposta é 404
+
+### Requirement: Chamada síncrona até concluir ou pausar
+Cada chamada de abertura ou resposta SHALL devolver somente quando o pedido conclui, falha ou para esperando uma resposta humana.
+
+#### Scenario: Admissão sem sensíveis
+- **WHEN** a Carla é admitida
+- **THEN** a própria resposta do `POST /pedidos` já vem com `situacao: "concluido"`
+
+### Requirement: Execução e configuração
+A API SHALL subir em `http://localhost:8000` com um único comando documentado, ler a chave do Gemini do `.env` e nunca ter segredo versionado; `.env.example` lista as variáveis sem valores secretos.
+
+#### Scenario: Ambiente limpo
+- **WHEN** o avaliador copia `.env.example` para `.env`, preenche a chave, roda `uv sync` e o comando do README
+- **THEN** a API responde em `http://localhost:8000`

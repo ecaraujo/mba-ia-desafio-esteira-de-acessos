@@ -4,7 +4,7 @@ Instruções compartilhadas por todos os agentes de código deste repositório (
 
 ## O projeto
 
-Esteira de acessos da Nimbus com Google ADK. A especificação completa está em `docs/enunciado.md` e é a fonte da verdade. O plano de implementação está em `openspec/changes/esteira-de-acessos/` (proposal, specs, design, tasks).
+Esteira de acessos da Nimbus com Google ADK. A especificação completa está em `docs/enunciado.md` e é a fonte da verdade. As specs vigentes estão em `openspec/specs/`. A change que implementou a esteira (proposal, design, tasks, revisão) está arquivada em `openspec/changes/archive/2026-12-07-esteira-de-acessos/`. Mudanças novas entram como uma nova change do OpenSpec.
 
 A filosofia: **o modelo lê o pedido, a política decide o acesso e o código garante que ele aconteça uma vez só.**
 
@@ -39,7 +39,7 @@ Cada um num terminal separado, a partir da raiz do projeto.
 
 ## Papéis
 
-- **Implementador**: executa as tarefas de `openspec/changes/esteira-de-acessos/tasks.md` em ordem, marcando cada uma só depois de rodar a verificação descrita nela.
+- **Implementador**: executa as tarefas do `tasks.md` da change ativa em ordem, marcando cada uma só depois de rodar a verificação descrita nela.
 - **Líder técnico / revisor**: valida cada grupo no checkpoint **[Revisão]** contra `docs/enunciado.md`, as specs e o design, antes de liberar o próximo grupo. Reprova qualquer violação das regras acima.
 
 ## Convenções

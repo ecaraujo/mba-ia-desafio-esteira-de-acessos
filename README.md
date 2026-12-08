@@ -232,7 +232,7 @@ Os verificadores são executados com o mesmo interpretador
 `conferir_entrega.py` verifica o índice do Git: inclua os arquivos pretendidos
 com `git add` antes de executá-lo; ele não exibe a chave do `.env`.
 
-Evidências e autoconferências por grupo:
-[revisao.md](openspec/changes/esteira-de-acessos/revisao.md).
-Os checkpoints de revisão são exclusivos do líder técnico; a change não é
-arquivada automaticamente e nenhum script faz commit ou push.
+Evidências, autoconferências por grupo e a revisão do líder técnico:
+[revisao.md](openspec/changes/archive/2026-12-07-esteira-de-acessos/revisao.md).
+A change foi aprovada e arquivada; as specs vigentes estão em
+[openspec/specs/](openspec/specs/). Nenhum script faz commit ou push.
