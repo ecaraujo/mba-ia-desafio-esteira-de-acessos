@@ -184,12 +184,17 @@ def construir_workflow(repositorio: Repositorio) -> Workflow:
                     ]
                     await nuvem.revogar(http, endereco)
                 elif sistema == "email":
-                    await email.revogar(http, endereco)
+                    if not await email.revogar(http, endereco):
+                        acessos = []
                 else:
                     revogar = github.revogar if sistema == "github" else chat.revogar
+                    tarefas = []
                     async with asyncio.TaskGroup() as grupo:
                         for acesso in acessos:
-                            grupo.create_task(revogar(http, endereco, acesso["recurso"]))
+                            tarefas.append(grupo.create_task(
+                                revogar(http, endereco, acesso["recurso"])
+                            ))
+                    acessos = [a for a, t in zip(acessos, tarefas) if t.result()]
                 for acesso in acessos:
                     repositorio.adicionar_acesso(ctx.session.id, "revogados", acesso)
             return acessos

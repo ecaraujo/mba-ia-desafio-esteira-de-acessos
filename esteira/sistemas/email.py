@@ -9,10 +9,12 @@ async def criar(http: ClienteHTTP, email: str):
 
 async def revogar(http: ClienteHTTP, email: str):
     contas = await http.consultar("email", "/email/contas")
-    if email in contas["contas"]:
+    existia = email in contas["contas"]
+    if existia:
         await http.executar_com_retentativa(
             "email", "DELETE", f"/email/contas/{email}", aceitos=(204, 404)
         )
     final = await http.consultar("email", "/email/contas")
     if email in final["contas"]:
         raise RuntimeError(f"Conta ainda ativa: {email}")
+    return existia

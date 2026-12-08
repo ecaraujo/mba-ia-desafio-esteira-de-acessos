@@ -50,6 +50,22 @@ validar -- desligamento -> calcular_revogacao
 
 ### Trilha de auditoria
 
+[esteira/servico.py](esteira/servico.py), `Servico`, integra `App`, `Runner`
+e sessões SQLite, com um lock de execução. `responder` valida o tipo da
+resposta e consome atomicamente a pendência aberta antes de retomar a mesma
+invocação. Reenvio recebe 409 antes de executar qualquer nó.
+[esteira/api.py](esteira/api.py) expõe:
+
+| Método | Rota | Resultado |
+|---|---|---|
+| POST | `/pedidos` | 201 até concluir ou pausar |
+| POST | `/pedidos/{pedido_id}/respostas` | 200; 409 para pendência inexistente |
+| GET | `/pedidos/{pedido_id}` | 200, cinco campos do contrato |
+| GET | `/pedidos/{pedido_id}/trilha` | 200, lista ordenada |
+
+Pedido inexistente retorna 404; corpo inválido ou tipo de resposta incompatível
+retorna 422, sem consumir a pendência.
+
 [esteira/auditoria.py](esteira/auditoria.py), `AuditoriaPlugin`, registra
 mensagens, perguntas `RequestInput` e erros dos eventos ADK. As funções do
 workflow gravam explicitamente a extração, a política e a decisão do gestor;
@@ -186,8 +202,15 @@ uv run python scripts\spike_workflow.py
 uv run python scripts\testar_sistemas.py
 uv run python scripts\testar_agente.py
 uv run python scripts\testar_workflow.py
+uv run python scripts\testar_auditoria.py
+uv run python scripts\testar_api.py
 ```
 
 Os scripts de sistemas/workflow fazem reset dos serviços: não execute
 durante um pedido real. Os scripts do agente/workflow consomem cota Gemini.
 Não há dublê de modelo. As pastas protegidas permanecem inalteradas.
+
+`testar_api.py` inicia e encerra sua própria API na porta 8000 (deixe-a livre),
+encerra o processo de verdade e inicia outro durante a aprovação do Tiago,
+conferindo a pendência, a trilha e o 409 no reenvio. No Windows, espera
+também a liberação da porta antes de iniciar o processo seguinte.

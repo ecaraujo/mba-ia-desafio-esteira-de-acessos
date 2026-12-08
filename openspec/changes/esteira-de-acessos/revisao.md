@@ -1,5 +1,25 @@
 # Autoconferência do implementador
 
+## Grupo 8 — API e retomada
+
+- `uv run python scripts/testar_api.py`: código 0, códigos 201/200/404/409/422,
+  cinco campos, tipo de resposta validado antes do consumo da pendência.
+- Tiago: processo encerrado e outro iniciado; mesma pendência e mesma trilha;
+  aprovação concluiu, verificador 0, apenas duas escritas novas (sensíveis).
+  Reenvio 409 sem nenhuma chamada adicional no registro.
+- `curl.exe`: quatro rotas conferidas (404 para pedido ausente, 422 para
+  corpo inválido), sem chamada extra ao modelo.
+- Clone novo sem `.env`, com snapshot das mudanças aplicadas: `uv sync` e
+  startup via TestClient no interpretador do clone passaram (código 0).
+  Chave veio do ambiente local, não foi gravada no clone nem no Git.
+- Pylance não reportou diagnósticos em `servico.py`.
+- Ajustes do verificador Windows: aceitar ConnectTimeout durante startup e
+  aguardar liberação da porta depois de encerrar o processo.
+- `acessos.revogados` inclui apenas recursos encontrados, não todo o universo
+  examinado; os três clientes retornam se o vínculo existia.
+- Desvios: subprocessos usam o Python resolvido pelo `uv run` para permitir
+  encerrar o processo da API diretamente. Reinício é real, não um dublê.
+
 ## Grupo 7 — Auditoria
 
 - `uv run python scripts/testar_auditoria.py`: código 0, 21 itens em disco

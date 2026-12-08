@@ -58,10 +58,10 @@
 
 ## 8. API e retomada
 
-- [ ] 8.1 Implementar `esteira/servico.py`: `App`, `Runner` e `SqliteSessionService`, mais `abrir(texto)` e `responder(pedido_id, pendencia_id, resposta)`. Responder procura a pendência aberta (409 se não existir), fecha a pendência e só então retoma com `FunctionResponse(name="adk_request_input", id=interrupt_id)` e o `invocation_id`. Depois, deriva situação, pendência e acessos dos eventos e do repositório, com um lock global; verificar que a segunda resposta igual devolve 409 sem chamada nova em `/admin/registro`
-- [ ] 8.2 Implementar `esteira/api.py` com as 4 rotas e os códigos exatos (201, 200, 404, 409, 422) e o objeto `{pedido_id, situacao, pendencia, pedido, acessos}`; na aprovação, `gestor` e `acessos_sensiveis`; verificar cada rota com `curl` contra `specs/api-de-pedidos`
-- [ ] 8.3 Verificar o reinício com o Tiago: abrir o pedido, ver a pendência, parar a API com Ctrl+C, subir com `uv run python -m esteira`, conferir que `GET /pedidos/{id}` mostra a mesma pendência, responder `aprovado: true`, rodar o verificador sem flag (0) e reenviar a resposta (409, sem mudança)
-- [ ] 8.4 Escrever a seção "Como rodar" do README (pré-requisitos, variáveis do `.env`, os três comandos em terminais separados a partir da raiz) e a subseção de limitações do ADK encontradas e contornos; verificar seguindo o README num clone limpo
+- [x] 8.1 Implementar `esteira/servico.py`: `App`, `Runner` e `SqliteSessionService`, mais `abrir(texto)` e `responder(pedido_id, pendencia_id, resposta)`. Responder procura a pendência aberta (409 se não existir), fecha a pendência e só então retoma com `FunctionResponse(name="adk_request_input", id=interrupt_id)` e o `invocation_id`. Depois, deriva situação, pendência e acessos dos eventos e do repositório, com um lock global; verificar que a segunda resposta igual devolve 409 sem chamada nova em `/admin/registro`
+- [x] 8.2 Implementar `esteira/api.py` com as 4 rotas e os códigos exatos (201, 200, 404, 409, 422) e o objeto `{pedido_id, situacao, pendencia, pedido, acessos}`; na aprovação, `gestor` e `acessos_sensiveis`; verificar cada rota com `curl` contra `specs/api-de-pedidos`
+- [x] 8.3 Verificar o reinício com o Tiago: abrir o pedido, ver a pendência, parar a API com Ctrl+C, subir com `uv run python -m esteira`, conferir que `GET /pedidos/{id}` mostra a mesma pendência, responder `aprovado: true`, rodar o verificador sem flag (0) e reenviar a resposta (409, sem mudança)
+- [x] 8.4 Escrever a seção "Como rodar" do README (pré-requisitos, variáveis do `.env`, os três comandos em terminais separados a partir da raiz) e a subseção de limitações do ADK encontradas e contornos; verificar seguindo o README num clone limpo
 - [ ] 8.5 [Revisão] Conferir o contrato campo a campo contra `docs/enunciado.md` (Contrato da API)
 
 ## 9. Validação integrada: fluxo do avaliador
