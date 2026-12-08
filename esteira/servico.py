@@ -1,13 +1,11 @@
 import asyncio
 import logging
-import sqlite3
 from pathlib import Path
 
 from google.adk.apps import App
 from google.adk.runners import Runner
 from google.adk.sessions.sqlite_session_service import SqliteSessionService
 from google.genai import types
-import httpx
 
 from esteira.auditoria import AuditoriaPlugin
 from esteira.config import BANCO_SESSOES
@@ -96,10 +94,15 @@ class Servico:
                             "id": chamada.id, "mensagem": args["message"],
                             **args["payload"],
                         })
-        except (RuntimeError, ValueError, httpx.HTTPError, sqlite3.Error) as erro:
-            self._falhar(pedido_id, {
-                "codigo": type(erro).__name__, "mensagem": str(erro),
-            })
+        except Exception as erro:
+            # O ADK emite o evento de erro do nó e depois propaga a exceção
+            # (inclusive ExceptionGroup vinda de TaskGroup). A API precisa
+            # devolver o objeto do contrato com situacao "falhou", nunca 500.
+            logger.exception("Execucao do pedido %s interrompida", pedido_id)
+            if self.repositorio.obter(pedido_id)["situacao"] != "falhou":
+                self._falhar(pedido_id, {
+                    "codigo": type(erro).__name__, "mensagem": str(erro),
+                })
         resultado = self.repositorio.obter(pedido_id)
         if resultado["situacao"] != "concluido" and resultado["pendencia"] is None:
             if resultado["situacao"] != "falhou":

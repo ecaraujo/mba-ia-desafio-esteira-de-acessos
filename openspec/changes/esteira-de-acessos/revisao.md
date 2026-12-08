@@ -1,3 +1,52 @@
+# Revisão do líder técnico — APROVADA com uma correção
+
+Revisão independente de todo o código em `esteira/` (cerca de 870 linhas) contra `docs/enunciado.md`, specs e design. A autoconferência do implementador, mais abaixo, serviu de apoio, mas não substituiu a execução própria.
+
+## Execução independente do fluxo do avaliador
+
+Diferenças deliberadas em relação a `scripts/fluxo_avaliador.py`, para reproduzir o avaliador real:
+- **clone limpo** do repositório (sem `var/`), `.env` copiado de `.env.example` com a chave preenchida, `uv sync`, e API subida com o comando do README (`uv run python -m esteira`);
+- **um único `POST /admin/reset`**, no passo 1, com o estado acumulando até o passo 10, como no enunciado; o script do implementador reseta entre passos;
+- **textos literais do enunciado, com acentos** ("Admissão", "sênior", "É do time Jurídico", "É do time de Dados");
+- passo 7 com o **processo da API encerrado à força** e iniciado de novo com o mesmo comando.
+
+Resultado: passos 1 a 11 conformes.
+- Passo 2: o pedido estruturado da Carla saiu exato, o verificador deu 0 e houve escritas sobrepostas de sistemas diferentes.
+- Passos 3 e 4: as pendências do Rodrigo foram `dado_faltante`; "Jurídico" gerou nova pergunta com outro id (`time: null`, `time_citado: "Jurídico"`), sem nenhum acesso, e "Dados" concluiu com verificador 0.
+- Passos 5 e 6: a pendência traz `gestor.nome = "Sofia Arantes"` e os dois sensíveis; com o pedido parado, os não sensíveis já existiam e os sensíveis não; a recusa concluiu com `--sem-sensiveis` 0.
+- Passo 7: depois do reinício, a mesma pendência; a aprovação gerou **somente** as escritas `github infraestrutura` e `nuvem deploy-producao`; verificador 0; o reenvio deu 409, sem chamada nova e sem mudança no pedido.
+- Passo 8: Renata com verificador 0, 1 registro por canal e 1 atribuição por papel.
+- Passos 8 e 10: **zero efeitos `duplicado` no registro inteiro**, acumulado desde o passo 1.
+- Passo 9: Marcos com `--desligado` 0; Priscila intacta, e Carla, Renata e Tiago também.
+- Passo 10: Priscila com `--desligado` 0, mesmo com o e-mail indisponível 2x.
+- Passo 11: a trilha do Tiago tem `pedido_estruturado`, `decisao_gestor` (`aprovado: true`) e 14 `chamada_sistema` com status e resultado; a trilha do Rodrigo tem as duas perguntas e as duas respostas; o log do MCP não está vazio; as rotas com id inexistente dão 404.
+- Observação de ambiente: o launcher `nimbus-verificar.exe` falhou de forma intermitente com "Acesso negado" (os error 5, Windows). Rodei de novo com `python -m nimbus.verificar`, que é o mesmo código, e todos deram CONFORME. O launcher voltou a funcionar em seguida. Não é defeito da solução, e o README já documenta o contorno.
+
+## Checkpoints
+
+| Tarefa | Veredito | Evidência |
+|---|---|---|
+| 1.5 Fundação | Aprovado | `google-adk==2.16.0`; `.env` ignorado; nenhuma chave no índice; `CLAUDE.md` com modo 120000; `git diff 9acdff9 -- dados nimbus testes` vazio |
+| 3.4 Política | Aprovado | `politica.py` só lê `dados/politica.json`; `PedidoExtraido` com `extra="forbid"` e sem campo de acesso; e-mail derivado em código |
+| 4.7 Idempotência e isolamento | Aprovado | e-mail 409 = ok; PUT do GitHub; chave do chat estável por pedido, canal e e-mail; nuvem com GET antes de **cada** tentativa (`antes=`); timeout de 30 s; remoções endereçadas pelo e-mail da pessoa, e na nuvem por ids filtrados pelo e-mail, com rejeição de dados de terceiros; nenhum "cria e limpa" |
+| 5.5 Intérprete e MCP | Aprovado | uma chamada, sem ferramentas, `temperature=0`; catálogo e conferência via MCP (`diretorio.py`); sem leitura de `diretorio.json`; Jurídico virou `null` + `time_citado` na execução real |
+| 6.7 Paralelismo, junção e retomada | Aprovado | `pedir_aprovacao` é irmão de `prov_*` no fan-out de `calcular_politica`; `JoinNode` por rota; a retomada só gerou as escritas dos sensíveis |
+| 7.3 Trilha | Aprovado | SQLite em `var/esteira.db`, ordenado por `seq`; itens com exatamente `horario`, `etapa` e `detalhe`; disponível depois do reinício |
+| 8.5 Contrato | Aprovado **depois da correção A1** | 201/200/404/409; cinco campos em todas as respostas; pendência de aprovação com `gestor` e `acessos_sensiveis` |
+| 9.3 Revisão final | Aprovado | achados abaixo; `openspec validate --strict` ok |
+
+## Achados
+
+**A1 — corrigido (contrato).** Quando um nó falha de vez, depois das retentativas, o ADK emite o evento de erro e **também propaga** um `ExceptionGroup` (vindo de `TaskGroup`) para fora de `run_async`. Reproduzi isso com ADK 2.16.0. `Servico._executar` só capturava `RuntimeError`, `ValueError`, `httpx.HTTPError` e `sqlite3.Error`, e por isso a API devolvia **HTTP 500** em vez do objeto do contrato com `situacao: "falhou"`. Correção em `esteira/servico.py`: `_executar` passa a capturar `Exception`, registra o log e só grava a falha se ela ainda não foi gravada. Verifiquei com um runner que reproduz a sequência real (evento de erro e depois `ExceptionGroup`): a resposta agora traz `situacao: "falhou"` e os cinco campos, com um único item `falha` na trilha. Os caminhos felizes não mudam.
+
+Observações que não bloqueiam a aprovação:
+- **O1.** `scripts/fluxo_avaliador.py` reseta entre passos e usa textos sem acento, o que o deixa mais brando que o avaliador real. A execução independente acima cobre essa diferença.
+- **O2.** Em `validar`, `consultar_time("")` é chamado mesmo quando o time é `null`. É uma consulta MCP a mais, sem efeito funcional.
+- **O3.** Se o modelo trocasse um time inexistente por um id válido, só a instrução impediria. O risco foi mitigado com `temperature=0` e `*_citado`, e o caso "Jurídico" se comportou corretamente na execução real.
+- **O4.** As mensagens ao RH estão sem acentos. Isso fica fora de escopo ("Tom e redação das mensagens").
+
+---
+
 # Autoconferência do implementador
 
 ## Grupo 9 — Fluxo do avaliador e checklist
