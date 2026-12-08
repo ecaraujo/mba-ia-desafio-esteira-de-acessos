@@ -1,5 +1,21 @@
 # Autoconferência do implementador
 
+## Grupo 6 — Workflow e persistência
+
+- Pedido fictício e trilha recuperados por um segundo processo: código 0.
+- `uv run python scripts/testar_workflow.py`: código 0; Rodrigo (ausente,
+  inválido, corrigido), Carla (concluída e intervalos sobrepostos), Beatriz
+  (não sensíveis antes da resposta, gestora correta, recusa), Marcos e
+  Priscila (e-mail indisponível duas vezes) passaram com verificador real.
+  Priscila permaneceu intacta ao desligar Marcos. Sem efeito duplicado.
+- README reescrito nas três seções exigidas; os 21 nós foram conferidos no
+  grafo compilado. Pylance: sem erros de sintaxe no workflow.
+- Desvio necessário: bancos distintos para sessões ADK e repositório, após
+  reproduzir `database is locked` na escrita simultânea do mesmo arquivo.
+  D8 e README registram o motivo; a nova execução completa do grupo passou.
+- Duas junções distintas impedem que uma rota espere predecessores da outra.
+- Dúvidas: nenhuma. A API e o plugin completo vêm nos próximos grupos.
+
 ## Grupo 5 — Diretório e intérprete
 
 - Quatro ferramentas MCP chamadas com sucesso; quatro consultas comprovadas

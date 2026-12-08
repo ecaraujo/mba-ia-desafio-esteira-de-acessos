@@ -112,11 +112,17 @@ o identificador está em `FunctionCall.id`. Não existe `Event.request_input`.
 Nos nós de código, `author` identifica o workflow; a identidade do nó fica em
 `node_info.path`. A junção devolve um dicionário indexado pelos nomes dos
 predecessores. A retomada usa a mesma invocação e `FunctionResponse`.
-- `SqliteSessionService` (`var/esteira.db`) guarda as sessões e eventos do ADK.
-- Tabelas próprias no mesmo arquivo:
+- `SqliteSessionService` (`var/sessoes-adk.db`) guarda as sessões e eventos do ADK.
+- Tabelas próprias em `var/esteira.db`:
   - `pedidos`: `pedido_id`, `session_id`, `invocation_id`, `situacao`, `pedido_json`, `acessos_json`;
   - `pendencias`: `id` = `interrupt_id`, `pedido_id`, `tipo`, `mensagem`, `payload_json`, `aberta`;
   - `trilha`: `seq`, `pedido_id`, `horario`, `etapa`, `detalhe_json`.
+- Motivo da separação, confirmado no grupo 6: a escrita síncrona da trilha
+  no mesmo arquivo pode bloquear o event loop esperando a transação do
+  `aiosqlite` do ADK, que por sua vez precisa desse event loop para terminar
+  (`sqlite3.OperationalError: database is locked`). Arquivos separados evitam
+  esse ciclo sem descartar eventos nem enfraquecer a persistência. Reinício
+  no meio de escritas continua fora de escopo, como no enunciado.
 - `pedido_id` = `session_id` (uuid4). `pendencia.id` = `interrupt_id` do `RequestInput`.
 - Responder: `servico.responder` busca a pendência **aberta** com aquele id. Se não achar, devolve 409 antes de tocar no runner. Se achar, marca como fechada e chama `runner.run_async(user_id, session_id, invocation_id, new_message=Content(parts=[FunctionResponse(id=interrupt_id, name="adk_request_input", response=...)]))`. Por isso, a segunda resposta idêntica recebe 409 sem nenhuma chamada nova aos sistemas.
 - Após cada execução, `servico` varre os eventos devolvidos: se há `RequestInput` pendente, grava a pendência e `situacao=aguardando_resposta`; se o fluxo terminou, `concluido`; se houve exceção, `falhou`.
