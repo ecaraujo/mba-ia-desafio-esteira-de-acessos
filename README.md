@@ -1,5 +1,21 @@
 # Acesso na medida: a esteira de acessos da Nimbus
 
+## Como rodar
+
+Implementação em andamento. Requer Python 3.12+ e uv.
+Copie `.env.example` para `.env` e preencha `GOOGLE_API_KEY`.
+Execute `uv sync` e, em três terminais separados na raiz:
+
+```
+uv run nimbus-sistemas
+uv run nimbus-diretorio
+uv run python -m esteira
+```
+
+A API escuta em `http://localhost:8000`; nesta fundação, `/` retorna 404.
+As variáveis e caminhos são carregados por `esteira/config.py`.
+O enunciado original está preservado em `docs/enunciado.md`.
+
 Na Nimbus, toda admissão vira uma maratona manual. Alguém do RH avisa que a pessoa entra na semana que vem, e o time de plataforma sai criando conta de e-mail, adicionando em time do GitHub, jogando em canais do chat e atribuindo papéis na nuvem. No desligamento, a mesma maratona ao contrário, com um detalhe pior: o que passa despercebido vira um ex-funcionário com acesso ativo.
 
 A empresa quer automatizar isso com um agente que entenda o pedido do RH escrito em português. A área de segurança aprovou com duas condições. A primeira é que o modelo pode ler o pedido, mas quem decide o que cada pessoa recebe é a política de acessos. A segunda é que os sistemas da Nimbus caem, demoram e às vezes gravam e respondem erro, e nada disso pode virar acesso duplicado ou acesso esquecido.
