@@ -15,6 +15,29 @@ estado do workflow. Nenhuma lista é recebida do modelo.
 
 ## Como rodar (fundação)
 
+### Garantia 3 — Efeito único e retentativa
+
+| Sistema | Trecho em `esteira/sistemas/` | Proteção |
+|---|---|---|
+| E-mail | `email.py:criar` | 201/409 aceitos; DELETE 204/404 |
+| GitHub | `github.py:criar` | PUT idempotente |
+| Chat | `chat.py:criar` | SHA-256 de pedido/canal/e-mail no Idempotency-Key |
+| Nuvem | `nuvem.py:criar` | Consulta por e-mail antes de **cada** tentativa |
+
+`_http.py:ClienteHTTP.executar_com_retentativa` audita cada chamada, espera
+com backoff e jitter entre falhas 5xx/rede/timeout (30 s), até 10 tentativas.
+Não há criação seguida de limpeza de duplicado. A decisão é código HTTP,
+não uma decisão do modelo.
+
+### Garantia 5 — Revogação sem sobra nem terceiros
+
+`esteira/politica.py:universo_revogacao` reúne os recursos de todos os blocos.
+As funções `revogar` de `esteira/sistemas/{email,github,chat,nuvem}.py`
+consultam e conferem o estado final. E-mail, GitHub e chat são endereçados
+somente pelo e-mail da pessoa; a nuvem remove apenas ids devolvidos pela
+consulta filtrada por esse e-mail, rejeitando resultados de terceiros.
+Não há participação do modelo na escolha das remoções.
+
 Implementação em andamento. Requer Python 3.12+ e uv.
 Copie `.env.example` para `.env` e preencha `GOOGLE_API_KEY`.
 Execute `uv sync` e, em três terminais separados na raiz:

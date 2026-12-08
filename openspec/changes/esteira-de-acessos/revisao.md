@@ -40,3 +40,19 @@ Os checkpoints `[Revisão]` permanecem exclusivos do líder técnico.
 - Desvios: o nó determinístico foi adicionado já neste grupo para que a
   referência no README exista; sua ligação ao grafo permanece no grupo 6.
 - Dúvidas: nenhuma.
+
+## Grupo 4 — Clientes dos sistemas
+
+- `uv run python scripts/testar_sistemas.py`: código 0, quatro cenários,
+  25 chamadas auditadas. GitHub concluiu na terceira tentativa após dois
+  503, e repetir preservou o estado. E-mail teve `criado` e `ja_existia`
+  após 504. Chat manteve um registro com chave estável. Nuvem reconciliou
+  após 504, sem novo POST. Nenhum efeito `duplicado`. Revogações conferidas.
+- Cada cenário faz reset; o `finally` desliga falhas e restaura os sistemas.
+- Referências dos clientes no README verificadas por importação: código 0.
+- Particularidade do ambiente Windows: `uv run nimbus-sistemas` falhou ao
+  iniciar o launcher com erro 5 (acesso negado). A alternativa
+  `uv run python -m nimbus.sistemas` iniciou o mesmo serviço original,
+  sem alterar código protegido; `/admin/registro` respondeu HTTP 200.
+- Desvios funcionais: nenhum. O bloqueio do launcher precisa ser considerado
+  ao validar o ambiente limpo no grupo 8.

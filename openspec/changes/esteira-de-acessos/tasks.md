@@ -24,12 +24,12 @@
 
 ## 4. Clientes dos sistemas: idempotência e retentativa (Garantias 3 e 5)
 
-- [ ] 4.1 Implementar `esteira/sistemas/_http.py`: `httpx.AsyncClient` com timeout de 30 s e `executar_com_retentativa`, que repete em 5xx, timeout e erro de conexão com backoff exponencial e jitter (0,5 s → 8 s, até 10 tentativas), trata 4xx como resultado e chama um callback de auditoria por tentativa; verificar com `POST /admin/falhas {"github": {"modo": "indisponivel", "vezes": 2}}` mais um PUT que conclui na 3ª tentativa
-- [ ] 4.2 Implementar `sistemas/email.py` (criar: 201/409 = ok; revogar: 204/404 = ok); verificar com `grava_e_falha` ligado que o registro mostra `criado` seguido de `ja_existia` e nenhum `duplicado`
-- [ ] 4.3 Implementar `sistemas/github.py` (PUT/DELETE por time; listar para o desligamento); verificar que repetir não altera `GET /admin/estado`
-- [ ] 4.4 Implementar `sistemas/chat.py` com `Idempotency-Key` determinística por `(pedido_id, canal, email)`, igual em todas as tentativas; verificar com `{"chat": {"modo": "grava_e_falha", "vezes": 1}}` que o consolidado mostra 1 registro e o registro não tem `duplicado`
-- [ ] 4.5 Implementar `sistemas/nuvem.py`: atribuir faz GET por e-mail antes de cada tentativa e pula o POST se o papel já existe; revogar faz GET, DELETE de cada id da pessoa (404 = ok) e repete até a lista vir vazia; verificar com `{"nuvem": {"modo": "grava_e_falha", "vezes": 1}}` uma atribuição por papel e nenhum `duplicado`
-- [ ] 4.6 Escrever as subseções "Garantia 3" e "Garantia 5" do README com a tabela de idempotência por sistema (D6) e a estratégia de revogação (D7), apontando os arquivos; verificar que os trechos citados existem
+- [x] 4.1 Implementar `esteira/sistemas/_http.py`: `httpx.AsyncClient` com timeout de 30 s e `executar_com_retentativa`, que repete em 5xx, timeout e erro de conexão com backoff exponencial e jitter (0,5 s → 8 s, até 10 tentativas), trata 4xx como resultado e chama um callback de auditoria por tentativa; verificar com `POST /admin/falhas {"github": {"modo": "indisponivel", "vezes": 2}}` mais um PUT que conclui na 3ª tentativa
+- [x] 4.2 Implementar `sistemas/email.py` (criar: 201/409 = ok; revogar: 204/404 = ok); verificar com `grava_e_falha` ligado que o registro mostra `criado` seguido de `ja_existia` e nenhum `duplicado`
+- [x] 4.3 Implementar `sistemas/github.py` (PUT/DELETE por time; listar para o desligamento); verificar que repetir não altera `GET /admin/estado`
+- [x] 4.4 Implementar `sistemas/chat.py` com `Idempotency-Key` determinística por `(pedido_id, canal, email)`, igual em todas as tentativas; verificar com `{"chat": {"modo": "grava_e_falha", "vezes": 1}}` que o consolidado mostra 1 registro e o registro não tem `duplicado`
+- [x] 4.5 Implementar `sistemas/nuvem.py`: atribuir faz GET por e-mail antes de cada tentativa e pula o POST se o papel já existe; revogar faz GET, DELETE de cada id da pessoa (404 = ok) e repete até a lista vir vazia; verificar com `{"nuvem": {"modo": "grava_e_falha", "vezes": 1}}` uma atribuição por papel e nenhum `duplicado`
+- [x] 4.6 Escrever as subseções "Garantia 3" e "Garantia 5" do README com a tabela de idempotência por sistema (D6) e a estratégia de revogação (D7), apontando os arquivos; verificar que os trechos citados existem
 - [ ] 4.7 [Revisão] Ler o código procurando qualquer caminho que crie o repetido e limpe depois (proibido), timeout curto, ou remoção que não seja filtrada pelo e-mail da pessoa
 
 ## 5. Diretório MCP e agente intérprete
