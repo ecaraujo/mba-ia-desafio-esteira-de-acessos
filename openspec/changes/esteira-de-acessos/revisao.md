@@ -28,3 +28,15 @@ Os checkpoints `[Revisão]` permanecem exclusivos do líder técnico.
   todas as asserções passaram. Nenhuma alteração no pacote ADK.
 - Plano B de execução fora do grafo descartado por não ser necessário.
 - Dúvidas: nenhuma; checkpoints de revisão não marcados.
+
+## Grupo 3 — Política e e-mail
+
+- Verificação via `uv run python -` com asserções de igualdade de conjuntos:
+  risco/pleno e plataforma/sênior exatamente como nas specs; sensíveis
+  infraestrutura/deploy-producao; nenhuma repetição; universo de times correto.
+- `derivar_email`: 3/3 exemplos passaram, incluindo nome composto e acentos.
+- Importação do nó `calcular_politica` e existência dos arquivos do README:
+  código 0. Nenhuma lista ou endereço depende de geração pelo modelo.
+- Desvios: o nó determinístico foi adicionado já neste grupo para que a
+  referência no README exista; sua ligação ao grafo permanece no grupo 6.
+- Dúvidas: nenhuma.

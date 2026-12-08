@@ -17,9 +17,9 @@
 
 ## 3. Política e e-mail (Garantia 1)
 
-- [ ] 3.1 Implementar `esteira/politica.py` com `calcular_acessos(time, nivel)`, que lê `dados/politica.json` e soma os três blocos sem repetir, `separar_sensiveis(acessos)` e `universo_revogacao()`; verificar com `uv run python -c` que risco/pleno e plataforma/senior batem exatamente com os cenários de `specs/politica-de-acessos`
-- [ ] 3.2 Implementar `esteira/email.py` com `derivar_email(nome)` (NFKD, sem acento, minúsculas, primeiro e último token, `@nimbus.dev`); verificar com "Ana Maria Conceição Araújo" → `ana.araujo@nimbus.dev`, "Carla Mendes" → `carla.mendes@nimbus.dev` e "Beatriz Nunes" → `beatriz.nunes@nimbus.dev`
-- [ ] 3.3 Escrever a subseção "Garantia 1" do README apontando `esteira/politica.py` e o nó `calcular_politica`, e explicar por que o modelo não decide acesso; verificar que os caminhos citados existem
+- [x] 3.1 Implementar `esteira/politica.py` com `calcular_acessos(time, nivel)`, que lê `dados/politica.json` e soma os três blocos sem repetir, `separar_sensiveis(acessos)` e `universo_revogacao()`; verificar com `uv run python -c` que risco/pleno e plataforma/senior batem exatamente com os cenários de `specs/politica-de-acessos`
+- [x] 3.2 Implementar `esteira/email.py` com `derivar_email(nome)` (NFKD, sem acento, minúsculas, primeiro e último token, `@nimbus.dev`); verificar com "Ana Maria Conceição Araújo" → `ana.araujo@nimbus.dev`, "Carla Mendes" → `carla.mendes@nimbus.dev` e "Beatriz Nunes" → `beatriz.nunes@nimbus.dev`
+- [x] 3.3 Escrever a subseção "Garantia 1" do README apontando `esteira/politica.py` e o nó `calcular_politica`, e explicar por que o modelo não decide acesso; verificar que os caminhos citados existem
 - [ ] 3.4 [Revisão] Conferir que nada em `politica.py` importa `nimbus/` e que a saída do agente (grupo 5) não tem campo de acessos
 
 ## 4. Clientes dos sistemas: idempotência e retentativa (Garantias 3 e 5)

@@ -2,6 +2,19 @@
 
 ## Como rodar
 
+## Garantias
+
+### Garantia 1 — A política decide
+
+`esteira/politica.py`: `calcular_acessos` une os blocos `todos`, `por_time`
+e `por_nivel` de `dados/politica.json`, sem repetição.
+`separar_sensiveis` consulta exclusivamente o bloco `sensiveis`.
+O nó `calcular_politica` em `esteira/workflow.py` guarda essa separação no
+estado do workflow. Nenhuma lista é recebida do modelo.
+`esteira/email.py:derivar_email` calcula o endereço sem participação do modelo.
+
+## Como rodar (fundação)
+
 Implementação em andamento. Requer Python 3.12+ e uv.
 Copie `.env.example` para `.env` e preencha `GOOGLE_API_KEY`.
 Execute `uv sync` e, em três terminais separados na raiz:
