@@ -1,13 +1,13 @@
 import json
 
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 
 from esteira.config import DIRETORIO_URL
 
 
 async def _chamar(nome: str, argumentos: dict):
-    async with streamablehttp_client(DIRETORIO_URL) as (leitura, escrita, _):
+    async with streamable_http_client(DIRETORIO_URL) as (leitura, escrita, _):
         async with ClientSession(leitura, escrita) as sessao:
             await sessao.initialize()
             resultado = await sessao.call_tool(nome, argumentos)

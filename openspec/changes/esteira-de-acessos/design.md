@@ -45,7 +45,7 @@ esteira/
 Comando da API: `uv run python -m esteira`. Alternativa descartada: script `[project.scripts]`, que exigiria mudar o `module-name` do `uv_build` (hoje só empacota `nimbus`). `python -m` funciona porque `uv run` roda da raiz e o diretório atual entra no `sys.path`.
 
 ### D2. Agente intérprete: uma chamada, sem ferramentas, catálogo vindo do MCP
-`LlmAgent` com `output_schema=PedidoExtraido` (`tipo`, `pessoa`, `time`, `cargo`, `nivel`, todos opcionais exceto `tipo`, com `time`/`cargo`/`nivel` restritos aos ids do diretório ou `null`). Antes do agente, um nó de código busca `listar_times` e `listar_cargos` **pelo MCP** e injeta os ids e nomes na instrução por meio de state. O agente recebe o texto original mais as perguntas e respostas anteriores do RH.
+`LlmAgent` com `output_schema=PedidoExtraido` (`tipo`, `pessoa`, `time`, `cargo`, `nivel`, opcionais para permitir pergunta quando ausentes). `tipo` é enum; time/cargo/nível são strings ou `null`, conferidos deterministicamente pelo MCP antes de qualquer efeito. O catálogo dinâmico não é congelado em enums do schema. Antes do agente, um nó de código busca `listar_times` e `listar_cargos` **pelo MCP** e injeta os ids e nomes na instrução por meio de state. O agente recebe o texto original mais as perguntas e respostas anteriores do RH.
 
 - *Por quê*: a dica do enunciado alerta que modelos menores devolvem resposta vazia depois de chamar ferramenta e trocam cargo por nível. Sem ferramenta, há uma chamada só ao modelo, a saída é validada por schema e o mapeamento nome→id usa ids reais.
 - *Alternativa*: dar `McpToolset` ao agente. Funciona, mas multiplica chamadas ao modelo e falha de forma não determinística. A conferência continua passando pelo MCP, como o enunciado exige.
@@ -58,25 +58,25 @@ Nó `validar` (código) chama `consultar_time`, a lista de `listar_cargos` (carg
 
 ```
 START → preparar_catalogo → interpretar(agente) → registrar_extracao → validar
-validar ──(incompleto)──▶ perguntar_rh [RequestInput dado_faltante] → interpretar   (laço)
+validar ──(incompleto)──▶ perguntar_rh [RequestInput dado_faltante] → registrar_resposta → interpretar   (laço)
 validar ──(admissao)────▶ calcular_politica ─┬▶ prov_email ─┐
                                              ├▶ prov_github ┤
                                              ├▶ prov_chat ──┤
-                                             ├▶ prov_nuvem ─┼▶ juntar(JoinNode) → concluir
+                                             ├▶ prov_nuvem ─┼▶ juntar_admissao(JoinNode) → concluir
                                              └▶ sensiveis ──┘
                           sensiveis = pedir_aprovacao [RequestInput aprovacao] → prov_sensiveis
 validar ──(desligamento)▶ calcular_revogacao ─┬▶ rev_email ─┐
                                               ├▶ rev_github ┤
-                                              ├▶ rev_chat ──┼▶ juntar → concluir
+                                              ├▶ rev_chat ──┼▶ juntar_desligamento(JoinNode) → concluir
                                               └▶ rev_nuvem ─┘
 ```
 
-- Roteamento por saída de nó (rota `incompleto` / `admissao` / `desligamento`).
-- **Paralelismo (Garantia 4)**: os quatro ramos de sistema saem do mesmo nó e convergem num `JoinNode`, que espera todos os predecessores. Dentro de cada ramo, os itens (canais, papéis, times) também rodam com `asyncio.gather`, o que gera sobreposição no registro mesmo dentro de um sistema.
+- Roteamento por `ctx.route` (`incompleto` / `admissao` / `desligamento`). Junções distintas para cada rota evitam esperar predecessores de uma rota não executada.
+- **Paralelismo (Garantia 4)**: os quatro ramos de sistema saem do mesmo nó e convergem num `JoinNode`, que espera todos os predecessores. Dentro de cada ramo, os itens (canais, papéis, times) também rodam com `asyncio.TaskGroup`, que aguarda todas as tarefas ou seu cancelamento antes de fechar o cliente HTTP.
 - **Aprovação (Garantia 2)**: o ramo `sensiveis` é irmão dos quatro ramos. Se não há sensíveis, ele termina na hora sem pausar. Se há, ele emite `RequestInput` com payload `{tipo: "aprovacao", gestor, acessos_sensiveis}`. Como uma pausa só suspende o próprio ramo, os irmãos rodam até o fim, e `runner.run_async` só retorna depois disso. Com isso, quando a API devolve a pendência, os não sensíveis já estão criados. Na retomada, o nó de pausa termina com a resposta como saída (`rerun_on_resume=False`), `prov_sensiveis` cria (se `aprovado`) ou registra a recusa, e o `JoinNode` fecha.
 - Os sensíveis são criados pelos mesmos clientes idempotentes da D6.
-- A saída de cada nó de provisionamento é a lista de acessos efetivados, e `concluir` monta `acessos.criados` / `revogados`.
-- **Ponto a validar no spike (tarefa 2.x)**: o `JoinNode` mantém a saída dos ramos já concluídos depois da retomada numa nova invocação. Se não mantiver, os resultados ficam persistidos no repositório do pedido (D8), que é a fonte de `acessos`. Essa é a opção preferida de qualquer forma.
+- Cada recurso efetivado é persistido no repositório (D8), fonte de `acessos.criados` / `revogados`; `concluir` atualiza a situação e registra o consolidado.
+- **Spike validado (tarefa 2.x)**: o `JoinNode` mantém as saídas dos ramos já concluídos ao retomar em processo novo. O repositório continua sendo a fonte do objeto público.
 
 ### D5. Retentativa
 Cada operação unitária (ex.: "pôr `carla` no canal `risco`") roda num laço `executar_com_retentativa` em `sistemas/_http.py`. O laço repete em 5xx, timeout e erro de conexão, com backoff exponencial de 0,5 s até 8 s com jitter e até 10 tentativas. 4xx semânticos (409, 404) são resultados, não erros. Cada tentativa vai para a trilha.
@@ -114,8 +114,8 @@ Nos nós de código, `author` identifica o workflow; a identidade do nó fica em
 predecessores. A retomada usa a mesma invocação e `FunctionResponse`.
 - `SqliteSessionService` (`var/sessoes-adk.db`) guarda as sessões e eventos do ADK.
 - Tabelas próprias em `var/esteira.db`:
-  - `pedidos`: `pedido_id`, `session_id`, `invocation_id`, `situacao`, `pedido_json`, `acessos_json`;
-  - `pendencias`: `id` = `interrupt_id`, `pedido_id`, `tipo`, `mensagem`, `payload_json`, `aberta`;
+  - `pedidos`: `id` (= pedido_id e session_id), `texto`, `invocation_id`, `situacao`, `pedido_json`, `acessos_json`;
+  - `pendencias`: `id` = `interrupt_id`, `pedido_id`, `payload_json` (inclui tipo, mensagem e dados de aprovação), `aberta`;
   - `trilha`: `seq`, `pedido_id`, `horario`, `etapa`, `detalhe_json`.
 - Motivo da separação, confirmado no grupo 6: a escrita síncrona da trilha
   no mesmo arquivo pode bloquear o event loop esperando a transação do
@@ -130,7 +130,7 @@ predecessores. A retomada usa a mesma invocação e `FunctionResponse`.
 
 ### D9. Trilha (requisito 7)
 Duas fontes gravam no mesmo repositório:
-1. **Plugin ADK** (`AuditoriaPlugin(BasePlugin)`, registrado no `App`): `on_user_message_callback` grava o texto e as respostas recebidas, e `on_event_callback` grava eventos de `RequestInput` (perguntas e pedido de aprovação), saídas de nó e erros.
+1. **Plugin ADK** (`AuditoriaPlugin(BasePlugin)`, registrado no `App`): `on_user_message_callback` grava o texto e as respostas recebidas, e `on_event_callback` grava eventos de `RequestInput` (perguntas e pedido de aprovação) e erros.
 2. **Código explícito**: `registrar_extracao` grava o pedido estruturado, já que a dica do enunciado avisa que a saída do agente não chega ao plugin como saída de nó. `calcular_politica` grava a lista, `prov_sensiveis` grava a decisão do gestor, e cada tentativa HTTP grava `{sistema, operacao, recurso, tentativa, status, resultado}`.
 
 Itens: `{"horario": ISO-8601, "etapa": str, "detalhe": obj}`, ordenados por `seq`.
@@ -146,20 +146,21 @@ new users") e recomendou esse substituto, que passou nos seis textos reais.
 A chave local foi preservada; apenas `ESTEIRA_MODELO` mudou.
 O schema local continua rejeitando extras, mas seu JSON Schema omite
 `additionalProperties`, rejeitado pelo endpoint 2.5 com HTTP 400.
-`.env`: `GOOGLE_API_KEY`, `GOOGLE_GENAI_USE_VERTEXAI=FALSE`, `ESTEIRA_MODELO` (padrão `gemini-2.5-flash`), `NIMBUS_SISTEMAS_URL` (padrão `http://localhost:8100`), `NIMBUS_DIRETORIO_URL` (padrão `http://localhost:8765/mcp`). Trocar de modelo por variável permite desenvolver com um modelo e validar com outro, como sugerem as Dicas finais. A versão do ADK é fixada como `google-adk==2.16.0`, salvo se o spike encontrar algo que obrigue a outra versão 2.x ≥ 2.2.0.
+`.env`: `GOOGLE_API_KEY`, `GOOGLE_GENAI_USE_VERTEXAI=FALSE`, `ESTEIRA_MODELO` (padrão `gemini-3.5-flash-lite`), `NIMBUS_SISTEMAS_URL` (padrão `http://localhost:8100`), `NIMBUS_DIRETORIO_URL` (padrão `http://localhost:8765/mcp`). Trocar de modelo por variável permite desenvolver com um modelo e validar com outro, como sugerem as Dicas finais. A versão validada do ADK é fixada como `google-adk==2.16.0`.
 
 ### D12. AGENTS.md / CLAUDE.md
 `AGENTS.md` traz as regras do projeto (pastas intocáveis, sem importar `nimbus/`, MCP obrigatório, contrato da API, garantias). `CLAUDE.md` é um link simbólico para `AGENTS.md`, versionado como symlink (`git config core.symlinks true`).
 
 ## Risks / Trade-offs
 
-- [O `JoinNode` ou o `RequestInput` se comportam diferente do lido no código-fonte ao retomar em nova invocação ou depois de reinício] → Spike na fase 2 antes de construir tudo. O plano B é manter a fonte da verdade de `acessos` e pendências no SQLite próprio (já previsto), e se a retomada do ramo falhar, executar `prov_sensiveis` diretamente no serviço com os mesmos clientes idempotentes. Esse limite vai documentado no README, como o enunciado pede.
+- [Retomada do `JoinNode`/`RequestInput`] → Risco retirado pelo spike e pelo reinício real no fluxo integrado. Sensíveis continuam no grafo; não há execução alternativa fora dele.
 - [Cota e latência do Gemini] → Uma chamada por interpretação, modelo configurável e retentativa em 429/503 do modelo (config `HttpRetryOptions` do `google-genai`).
-- [Modelo troca cargo por nível ou mapeia time errado] → `output_schema` com enums dos ids, mais conferência em código pelo MCP. Valor fora do diretório vira pergunta, nunca chute.
+- [Modelo troca cargo por nível ou mapeia time errado] → `output_schema`, catálogo na instrução e conferência determinística pelo MCP. Valor fora do diretório vira pergunta, nunca chute.
 - [Timeout do cliente abandona escrita em andamento e duplica a nuvem] → timeout de 30 s, e GET antes de cada tentativa.
 - [Lock global serializa pedidos] → aceitável: concorrência está fora de escopo.
 - [Symlink no Windows exige privilégio ou modo desenvolvedor] → criar com `git config core.symlinks true`. Se o SO não permitir, o Git ainda versiona o link (modo 120000) e no clone em Linux/macOS ele é materializado.
 
 ## Migration Plan
 
-Projeto novo: sem migração. Rollback = reverter os commits; `var/` é descartável.
+Projeto novo: sem migração. Rollback = reverter os commits. `var/` só é
+descartável se não for necessário preservar pedidos, pendências e trilhas.

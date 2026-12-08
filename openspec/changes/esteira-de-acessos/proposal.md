@@ -12,7 +12,7 @@ Na Nimbus, admissões e desligamentos são feitos à mão nos quatro sistemas (e
   - **Clientes idempotentes** por sistema, com retentativa: 409 do e-mail como sucesso, PUT idempotente do GitHub, `Idempotency-Key` determinística no chat, e na nuvem consulta antes de cada tentativa (GET por e-mail) para nunca duplicar após `grava_e_falha`.
   - **Trilha de auditoria** persistente por pedido (pedido estruturado, perguntas e respostas do RH, decisão do gestor, cada chamada aos sistemas com resultado), alimentada por plugin/hook e por nós de código.
   - **API FastAPI** em `http://localhost:8000` com o contrato exato: `POST /pedidos`, `POST /pedidos/{id}/respostas`, `GET /pedidos/{id}`, `GET /pedidos/{id}/trilha`; sessões ADK persistidas em SQLite para sobreviver ao reinício enquanto o pedido espera resposta humana.
-- `pyproject.toml`: novas dependências, com `google-adk` em versão **exata** da série 2 (>= 2.2.0), e novo script de inicialização da API.
+- `pyproject.toml`: novas dependências, com `google-adk` em versão **exata** da série 2 (>= 2.2.0). A API inicia por `uv run python -m esteira`, sem novo entry point.
 - `.env.example` versionado (sem segredos); `.env` continua ignorado.
 - `README.md` na raiz substituído pelas seções **Arquitetura**, **Garantias** e **Como rodar**.
 - `AGENTS.md` com as regras do projeto para agentes de código, e `CLAUDE.md` como link simbólico para ele.

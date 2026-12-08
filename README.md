@@ -214,3 +214,25 @@ Não há dublê de modelo. As pastas protegidas permanecem inalteradas.
 encerra o processo de verdade e inicia outro durante a aprovação do Tiago,
 conferindo a pendência, a trilha e o 409 no reenvio. No Windows, espera
 também a liberação da porta antes de iniciar o processo seguinte.
+
+Fluxo completo do avaliador (serviços Nimbus no ar, porta 8000 livre):
+
+```powershell
+uv run python scripts\fluxo_avaliador.py
+uv run python scripts\conferir_entrega.py
+openspec validate esteira-de-acessos --strict
+```
+
+O fluxo faz resets entre cenários, usa Gemini real e encerra/reinicia sua
+própria API no passo 7. Ao terminar, encerra a API e desliga todas as falhas.
+Para usar sua API existente e fazer o reinício manual com Ctrl+C, execute
+`uv run python scripts\fluxo_avaliador.py --reinicio-manual`.
+Os verificadores são executados com o mesmo interpretador
+(`python -m nimbus.verificar`), equivalente a `uv run nimbus-verificar`.
+`conferir_entrega.py` verifica o índice do Git: inclua os arquivos pretendidos
+com `git add` antes de executá-lo; ele não exibe a chave do `.env`.
+
+Evidências e autoconferências por grupo:
+[revisao.md](openspec/changes/esteira-de-acessos/revisao.md).
+Os checkpoints de revisão são exclusivos do líder técnico; a change não é
+arquivada automaticamente e nenhum script faz commit ou push.

@@ -5,7 +5,6 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from esteira import config
 from esteira.modelos import AbrirPedido, PedidoPublico, ResponderPedido
 from esteira.repositorio import PedidoNaoEncontrado, PendenciaNaoEncontrada, Repositorio
 from esteira.servico import RespostaInvalida, Servico

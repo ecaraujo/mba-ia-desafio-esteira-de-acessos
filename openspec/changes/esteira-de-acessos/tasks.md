@@ -1,12 +1,12 @@
 # Tasks
 
-> Regras que valem para todas as tarefas: não alterar `dados/`, `nimbus/` nem `testes/` (conferir com `git diff --stat main -- dados nimbus testes`, que deve vir vazio); não importar nada de `nimbus/` (`grep -rn "nimbus" esteira/ | grep -i import` deve vir vazio); ler o diretório só pelo MCP. Cada grupo termina com o checkpoint **[Revisão]** do líder técnico, que confere o grupo contra specs e design antes do próximo.
+> Regras que valem para todas as tarefas: não alterar `dados/`, `nimbus/` nem `testes/` (conferir com `git diff --stat 9acdff9 -- dados nimbus testes`, que deve vir vazio); não importar nada de `nimbus/` (`grep -rn "nimbus" esteira/ | grep -i import` deve vir vazio); ler o diretório só pelo MCP. Cada grupo termina com o checkpoint **[Revisão]** do líder técnico, que confere o grupo contra specs e design antes do próximo.
 
 ## 1. Fundação do projeto
 
 - [x] 1.1 Criar `AGENTS.md` (regras do projeto: pastas intocáveis, sem import de `nimbus/`, MCP obrigatório, contrato da API, as cinco garantias, papel do revisor) e `CLAUDE.md` como link simbólico para ele; verificar com `git ls-files -s CLAUDE.md` mostrando modo `120000`
 - [x] 1.2 Adicionar ao `pyproject.toml` `google-adk==2.16.0` (versão exata, série 2, ≥ 2.2.0) e `python-dotenv`; verificar que `uv sync` termina sem erro e que `uv run python -c "import google.adk, sys; print(google.adk.__version__)"` imprime `2.16.0`
-- [x] 1.3 Criar `.env.example` com `GOOGLE_API_KEY=`, `GOOGLE_GENAI_USE_VERTEXAI=FALSE`, `ESTEIRA_MODELO=gemini-2.5-flash`, `NIMBUS_SISTEMAS_URL=http://localhost:8100` e `NIMBUS_DIRETORIO_URL=http://localhost:8765/mcp`, sem nenhum segredo; verificar que `.env` continua no `.gitignore` e que `git check-ignore .env` confirma
+- [x] 1.3 Criar `.env.example` com `GOOGLE_API_KEY=`, `GOOGLE_GENAI_USE_VERTEXAI=FALSE`, `ESTEIRA_MODELO=gemini-3.5-flash-lite`, `NIMBUS_SISTEMAS_URL=http://localhost:8100` e `NIMBUS_DIRETORIO_URL=http://localhost:8765/mcp`, sem nenhum segredo; verificar que `.env` continua no `.gitignore` e que `git check-ignore .env` confirma
 - [x] 1.4 Criar o esqueleto do pacote `esteira/` (layout da D1) com `config.py`, que carrega o `.env` e expõe URLs, modelo e `var/esteira.db`, e `__main__.py`, que sobe o uvicorn em `127.0.0.1:8000`; verificar que `uv run python -m esteira` sobe e responde 404 em `/`
 - [ ] 1.5 [Revisão] Conferir 1.1–1.4: versão exata fixada, nenhum segredo, symlink válido, pastas protegidas intocadas
 
@@ -66,8 +66,8 @@
 
 ## 9. Validação integrada: fluxo do avaliador
 
-- [ ] 9.1 Escrever `scripts/fluxo_avaliador.py`, que executa os passos 1–11 do enunciado contra a API e os serviços (reset, Carla, Rodrigo + Jurídico + Dados, Beatriz recusa, Tiago com pausa manual para reinício, Renata com falhas, Marcos, Priscila com falha de e-mail, trilha do Tiago, log do diretório). O script roda o `nimbus-verificar` e checa sobreposição de intervalos e ausência de `duplicado` no registro; verificar com execução completa sem nenhuma falha
-- [ ] 9.2 Rodar o passo 12 do enunciado: versão exata do ADK; `git diff` vazio em `dados/ nimbus/ testes/` contra o commit base `9acdff9`; nenhuma chave versionada (`git grep -n "AIza"` vazio); política calculada em código; diretório por MCP; README com Arquitetura, Garantias e Como rodar, e todos os caminhos citados existindo; verificar com um checklist registrado na resposta da revisão
+- [x] 9.1 Escrever `scripts/fluxo_avaliador.py`, que executa os passos 1–11 do enunciado contra a API e os serviços (reset, Carla, Rodrigo + Jurídico + Dados, Beatriz recusa, Tiago com pausa manual para reinício, Renata com falhas, Marcos, Priscila com falha de e-mail, trilha do Tiago, log do diretório). O script roda o `nimbus-verificar` e checa sobreposição de intervalos e ausência de `duplicado` no registro; verificar com execução completa sem nenhuma falha
+- [x] 9.2 Rodar o passo 12 do enunciado: versão exata do ADK; `git diff` vazio em `dados/ nimbus/ testes/` contra o commit base `9acdff9`; nenhuma chave versionada (`git grep -n -E "AI[z]a[0-9A-Za-z_-]{35}"` vazio); política calculada em código; diretório por MCP; README com Arquitetura, Garantias e Como rodar, e todos os caminhos citados existindo; verificar com um checklist registrado na resposta da revisão
 - [ ] 9.3 [Revisão final] Revisão de código do líder técnico sobre todo o diff (correção, garantias, contrato) com `openspec validate esteira-de-acessos --strict` passando; registrar achados e correções
 
 ## Workflow follow-up

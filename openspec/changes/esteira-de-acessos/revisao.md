@@ -1,5 +1,95 @@
 # Autoconferência do implementador
 
+## Grupo 9 — Fluxo do avaliador e checklist
+
+- `uv run python scripts/fluxo_avaliador.py`: código 0, **11/11 passos**:
+  1. Serviços/API responsivos e Marcos com estado inicial.
+  2. Carla conforme; intervalos de sistemas distintos sobrepostos.
+  3. Rodrigo sem time aguardando RH e sem acessos.
+  4. Jurídico rejeitado sem efeitos; Dados aceito e verificador 0.
+  5. Sofia identificada; Beatriz com comuns, sem sensíveis.
+  6. Recusa concluiu; verificador sem sensíveis 0.
+  7. Processo da API encerrado e outro iniciado; mesma pendência/trilha;
+     aprovação concluiu; apenas duas escritas sensíveis; verificador 0;
+     reenvio 409 sem nenhuma chamada.
+  8. Renata concluiu com três 503 no chat e 504 na nuvem; verificador 0,
+     exatamente um vínculo por recurso e nenhum efeito duplicado.
+  9. Marcos sem acessos; Priscila intacta; revogados refletem o estado anterior.
+  10. Priscila desligada após duas indisponibilidades do e-mail; verificador 0.
+  11. Trilha do Tiago contém extração, decisão e chamadas; consultas MCP no log.
+- `uv run python scripts/conferir_entrega.py`: código 0. Checklist do passo 12:
+  - [x] ADK instalado e fixado em 2.16.0.
+  - [x] Pastas protegidas idênticas a `9acdff9`.
+  - [x] Symlink CLAUDE com modo 120000.
+  - [x] `.env` ignorado e não versionado; exemplo sem chave.
+  - [x] Nenhuma chave Gemini encontrada no índice.
+  - [x] Sem import proibido em esteira/scripts.
+  - [x] Sem referência de leitura ao arquivo do diretório na solução.
+  - [x] Schema sem e-mail/acessos; objeto público com os cinco campos.
+  - [x] Política determinística conferida nos cenários; diretório via MCP.
+  - [x] README com as três seções, caminhos e símbolos existentes.
+- `openspec validate esteira-de-acessos --strict`: código 0.
+- Pylance `workspace/diagnostic`: nenhum diagnóstico.
+- Bordas verificadas em comandos focados: pessoa inexistente no desligamento
+  e time/cargo inexistentes na admissão geram perguntas sem qualquer chamada
+  aos sistemas; `*_citado` preservado. Texto com acentos, e-mail com nome
+  composto, união de papel repetido e aprovação booleana estrita passaram.
+- A busca de segredos usa um padrão de chave real, em vez de procurar um
+  prefixo literal que aparecia na própria instrução da tarefa.
+
+## Verificação OpenSpec — esteira-de-acessos
+
+| Dimensão | Resultado |
+|---|---|
+| Completude | 33/41 tarefas; 33/33 de implementação verificadas; 8 checkpoints exclusivos do líder em aberto |
+| Correção | 29/29 requisitos mapeados; 49 cenários inspecionados; fluxo integrado e verificações focadas passaram |
+| Coerência | D1–D12 conferidas; artefatos ajustados às evidências; nenhum diagnóstico Pylance |
+
+### Mapeamento de requisitos e evidências
+
+| Capacidade | Requisitos | Implementação | Evidência |
+|---|---:|---|---|
+| API de pedidos | 6 | `esteira/api.py:49`, `esteira/servico.py:42`, `esteira/modelos.py:63` | testar_api; curl; clone novo e startup |
+| Aprovação de sensíveis | 6 | `esteira/workflow.py:144`, `esteira/servico.py:52`, `esteira/repositorio.py:113` | passos 5–7; processo novo, recusa e 409 |
+| Interpretação de pedidos | 4 | `esteira/agente.py:35`, `esteira/diretorio.py:9`, `esteira/workflow.py:46`, `esteira/email.py:4` | testar_agente; passos 2–4 e 9–10; bordas |
+| Política de acessos | 4 | `esteira/politica.py:31`, `esteira/politica.py:38`, `esteira/politica.py:46` | conjuntos exatos, deduplicação e verificadores |
+| Provisionamento | 6 | `esteira/workflow.py:108`, `esteira/workflow.py:172`, `esteira/sistemas/_http.py:24`, `esteira/sistemas/nuvem.py:16` | testar_sistemas; passos 2, 7–10 |
+| Trilha de auditoria | 3 | `esteira/auditoria.py:13`, `esteira/repositorio.py:132`, `esteira/workflow.py:35` | testar_auditoria; passos 7 e 11 |
+
+### Pendências CRITICAL do workflow (não são bugs encontrados)
+
+Não arquivar nem declarar a revisão aprovada até o líder concluir:
+
+1. Tarefa 1.5: revisar fundação.
+2. Tarefa 3.4: revisar política e schema.
+3. Tarefa 4.7: revisar idempotência e isolamento.
+4. Tarefa 5.5: revisar intérprete e acesso MCP.
+5. Tarefa 6.7: revisar paralelismo, junção e retomada.
+6. Tarefa 7.3: revisar persistência e ordenação da trilha.
+7. Tarefa 8.5: revisar contrato campo a campo.
+8. Tarefa 9.3: revisão final de código e aceite.
+
+Nenhum requisito funcional sem implementação foi identificado. Nenhum check
+aplicável ficou sem inspeção; aprovação independente do líder não foi
+substituída por esta autoconferência. Nenhum WARNING ou SUGGESTION adicional.
+
+### Divergências resolvidas
+
+- Base de comparação das pastas corrigida de `main` para `9acdff9`.
+- Modelo padrão substituído após 404 real do Google; D11 e tarefa 1.3 alinhadas.
+- Schema de transporte compatibilizado sem relaxar validação local.
+- Duas bases SQLite após contenção real com o ADK; pendência e trilha
+  preservadas em processo novo.
+- D2 agora descreve strings de ids conferidas pelo MCP e tipo ausente
+  perguntado ao RH, em vez de enums de catálogo congelados.
+- D4 descreve `ctx.route`, `TaskGroup`, registro por recurso e duas junções;
+  D8 descreve as colunas físicas existentes; D9 não promete saídas de nó
+  pelo plugin; plano B fora do grafo descartado após o spike.
+- Proposal alinhada ao comando `python -m esteira`, sem entry point novo.
+
+Resultado: implementação validada, **8 checkpoints críticos de revisão
+pendentes**. Não pronta para arquivar; change permanece ativa.
+
 ## Grupo 8 — API e retomada
 
 - `uv run python scripts/testar_api.py`: código 0, códigos 201/200/404/409/422,

@@ -1,6 +1,5 @@
 """Contrato HTTP e reinicio real da API; encerra somente processos que criou."""
 
-import json
 from pathlib import Path
 import socket
 import subprocess
