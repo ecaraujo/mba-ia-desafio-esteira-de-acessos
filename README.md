@@ -16,6 +16,18 @@ A API escuta em `http://localhost:8000`; nesta fundação, `/` retorna 404.
 As variáveis e caminhos são carregados por `esteira/config.py`.
 O enunciado original está preservado em `docs/enunciado.md`.
 
+### Limitações e particularidades do ADK
+
+O spike sem modelo (`uv run python scripts/spike_workflow.py`) confirmou
+paralelismo e retomada em processo novo com o ADK 2.16.0. O `JoinNode`
+preserva os resultados dos irmãos já concluídos durante a espera humana.
+`SqliteSessionService` precisa ser importado do módulo
+`google.adk.sessions.sqlite_session_service`, pois não é exportado pelo pacote.
+As pausas chegam como chamadas `adk_request_input` em `Event.content`, não como
+um campo `request_input`; a resposta usa `FunctionResponse` com o mesmo id
+e `invocation_id`. Nós de código compartilham `author` com o workflow:
+para identificá-los, use `node_info.path`. Nenhuma garantia foi abandonada.
+
 Na Nimbus, toda admissão vira uma maratona manual. Alguém do RH avisa que a pessoa entra na semana que vem, e o time de plataforma sai criando conta de e-mail, adicionando em time do GitHub, jogando em canais do chat e atribuindo papéis na nuvem. No desligamento, a mesma maratona ao contrário, com um detalhe pior: o que passa despercebido vira um ex-funcionário com acesso ativo.
 
 A empresa quer automatizar isso com um agente que entenda o pedido do RH escrito em português. A área de segurança aprovou com duas condições. A primeira é que o modelo pode ler o pedido, mas quem decide o que cada pessoa recebe é a política de acessos. A segunda é que os sistemas da Nimbus caem, demoram e às vezes gravam e respondem erro, e nada disso pode virar acesso duplicado ou acesso esquecido.

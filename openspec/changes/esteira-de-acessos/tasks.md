@@ -12,8 +12,8 @@
 
 ## 2. Spike do ADK 2 (retira o risco antes de construir)
 
-- [ ] 2.1 Escrever `scripts/spike_workflow.py`, um workflow mínimo sem LLM: um nó faz fan-out para 4 nós com `asyncio.sleep(0.8)` e um nó irmão que emite `RequestInput`, todos convergindo num `JoinNode`. Rodá-lo com `Runner` + `SqliteSessionService` e confirmar: (a) os 4 ramos terminam antes de `run_async` retornar; (b) o evento traz `interrupt_id`; (c) a retomada com `FunctionResponse(name="adk_request_input", id=interrupt_id)` num **novo processo** completa o `JoinNode`
-- [ ] 2.2 Registrar no `design.md` (D4/D8) o que o spike confirmou ou refutou, inclusive se o `JoinNode` preserva as saídas dos ramos entre invocações e qual plano B foi adotado; verificar que o design reflete o comportamento observado
+- [x] 2.1 Escrever `scripts/spike_workflow.py`, um workflow mínimo sem LLM: um nó faz fan-out para 4 nós com `asyncio.sleep(0.8)` e um nó irmão que emite `RequestInput`, todos convergindo num `JoinNode`. Rodá-lo com `Runner` + `SqliteSessionService` e confirmar: (a) os 4 ramos terminam antes de `run_async` retornar; (b) o evento traz `interrupt_id`; (c) a retomada com `FunctionResponse(name="adk_request_input", id=interrupt_id)` num **novo processo** completa o `JoinNode`
+- [x] 2.2 Registrar no `design.md` (D4/D8) o que o spike confirmou ou refutou, inclusive se o `JoinNode` preserva as saídas dos ramos entre invocações e qual plano B foi adotado; verificar que o design reflete o comportamento observado
 
 ## 3. Política e e-mail (Garantia 1)
 

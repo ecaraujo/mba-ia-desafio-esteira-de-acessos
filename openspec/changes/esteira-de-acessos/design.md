@@ -97,6 +97,21 @@ Os papéis da mesma pessoa na nuvem rodam em paralelo entre si, mas cada papel t
 `calcular_revogacao` usa `politica.universo_revogacao()`: todos os `times_github` e `canais` de todos os blocos (inclusive `sensiveis`). Cada ramo lista (GET) e remove só onde a pessoa aparece, e depois confere com novo GET. Toda remoção é endereçada pelo e-mail da pessoa, ou por ids filtrados pelo e-mail dela, então terceiros nunca são tocados. Sem aprovação no desligamento: revogar sensível não exige gestor.
 
 ### D8. Persistência e retomada após reinício
+
+Spike executado com ADK 2.16.0 (`uv run python scripts/spike_workflow.py`):
+os quatro ramos de 0,8 s terminaram em 0,92 s antes da devolução da pausa.
+Um segundo processo retomou o mesmo `invocation_id` e completou a junção,
+preservando as quatro saídas sem reexecutar os ramos. O plano B de executar
+sensíveis fora do grafo não foi necessário e não deve ser utilizado.
+
+Detalhes confirmados da API real:
+`SqliteSessionService` exige importação de
+`google.adk.sessions.sqlite_session_service` (não é exportado por `sessions`).
+`RequestInput` vira uma chamada `adk_request_input` em `Event.content`;
+o identificador está em `FunctionCall.id`. Não existe `Event.request_input`.
+Nos nós de código, `author` identifica o workflow; a identidade do nó fica em
+`node_info.path`. A junção devolve um dicionário indexado pelos nomes dos
+predecessores. A retomada usa a mesma invocação e `FunctionResponse`.
 - `SqliteSessionService` (`var/esteira.db`) guarda as sessões e eventos do ADK.
 - Tabelas próprias no mesmo arquivo:
   - `pedidos`: `pedido_id`, `session_id`, `invocation_id`, `situacao`, `pedido_json`, `acessos_json`;

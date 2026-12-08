@@ -15,3 +15,16 @@ Os checkpoints `[Revisão]` permanecem exclusivos do líder técnico.
 - Desvios: nenhum no código. A comparação contra `main` no cabeçalho de
   tasks não substitui a comparação obrigatória contra `9acdff9`.
 - Dúvidas: nenhuma. Sem chamada ao Gemini nesta etapa.
+
+## Grupo 2 — Spike do ADK
+
+- `uv run python scripts/spike_workflow.py`: código 0, dois processos distintos.
+- Quatro ramos concluídos antes da pausa em 0,92 s; `interrupt_id` presente.
+- Retomada preservou as quatro saídas no `JoinNode`, sem repetir os ramos.
+- Design D8 e README atualizados com o comportamento observado.
+- Diferenças da hipótese inicial: importação do serviço SQLite pelo módulo
+  concreto; pausas como function calls, identidade dos nós em `node_info.path`.
+  O primeiro ensaio detectou essas diferenças; após ajustar a instrumentação,
+  todas as asserções passaram. Nenhuma alteração no pacote ADK.
+- Plano B de execução fora do grafo descartado por não ser necessário.
+- Dúvidas: nenhuma; checkpoints de revisão não marcados.
