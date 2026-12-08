@@ -133,6 +133,13 @@ Itens: `{"horario": ISO-8601, "etapa": str, "detalhe": obj}`, ordenados por `seq
 FastAPI em `esteira/api.py`, com rotas e códigos exatamente como em `specs/api-de-pedidos`. O objeto de pedido é sempre `{pedido_id, situacao, pendencia, pedido, acessos}`. Na pendência de aprovação, os campos extras são `gestor: {nome, email}` e `acessos_sensiveis: [...]`. Os itens de `criados` e `revogados` têm a forma `{"sistema": "chat", "recurso": "risco"}`. O `pedido` exposto usa `pessoa` = nome.
 
 ### D11. Modelo Gemini e configuração
+
+Atualização comprovada na implementação: usar `gemini-3.5-flash-lite` como
+padrão. O endpoint devolveu 404 para o 2.5 Flash ("no longer available to
+new users") e recomendou esse substituto, que passou nos seis textos reais.
+A chave local foi preservada; apenas `ESTEIRA_MODELO` mudou.
+O schema local continua rejeitando extras, mas seu JSON Schema omite
+`additionalProperties`, rejeitado pelo endpoint 2.5 com HTTP 400.
 `.env`: `GOOGLE_API_KEY`, `GOOGLE_GENAI_USE_VERTEXAI=FALSE`, `ESTEIRA_MODELO` (padrão `gemini-2.5-flash`), `NIMBUS_SISTEMAS_URL` (padrão `http://localhost:8100`), `NIMBUS_DIRETORIO_URL` (padrão `http://localhost:8765/mcp`). Trocar de modelo por variável permite desenvolver com um modelo e validar com outro, como sugerem as Dicas finais. A versão do ADK é fixada como `google-adk==2.16.0`, salvo se o spike encontrar algo que obrigue a outra versão 2.x ≥ 2.2.0.
 
 ### D12. AGENTS.md / CLAUDE.md

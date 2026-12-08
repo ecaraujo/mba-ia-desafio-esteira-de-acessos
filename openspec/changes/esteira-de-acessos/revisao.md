@@ -1,5 +1,23 @@
 # Autoconferência do implementador
 
+## Grupo 5 — Diretório e intérprete
+
+- Quatro ferramentas MCP chamadas com sucesso; quatro consultas comprovadas
+  no log. Gestora de Plataforma: Sofia Arantes.
+- Schema rejeita campos extras, inclusive `acessos`, mesmo após normalização
+  do JSON Schema para compatibilidade com Gemini. Objeto público com 5 campos.
+- `uv run python scripts/testar_agente.py`: código 0, 6/6 textos extraídos
+  exatamente conforme esperado, sem dublê; uma chamada por texto.
+- Pylance: sem erros de sintaxe no agente.
+- Desvios: Gemini 2.5 Flash indisponível para novos usuários (404); substituído
+  pelo 3.5 Flash Lite recomendado pelo próprio endpoint. Chave não alterada.
+  Removido `additionalProperties` apenas do schema de transporte após erro
+  400; validação Pydantic local continua estrita.
+- A referência histórica ao 2.5 Flash na tarefa 1.3 descreve a configuração
+  inicialmente verificada; a configuração atual usa o modelo validado acima.
+- Dúvidas: nenhuma. Ausência de leitura direta e imports proibidos será
+  conferida novamente no checklist final.
+
 Os checkpoints `[Revisão]` permanecem exclusivos do líder técnico.
 
 ## Grupo 1 — Fundação

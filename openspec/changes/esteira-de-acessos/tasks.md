@@ -34,10 +34,10 @@
 
 ## 5. Diretório MCP e agente intérprete
 
-- [ ] 5.1 Implementar `esteira/diretorio.py`, um cliente MCP (`mcp.ClientSession` + `streamablehttp_client` em `NIMBUS_DIRETORIO_URL`) com `listar_times`, `consultar_time`, `listar_cargos` e `consultar_colaborador`; verificar que cada chamada aparece em `var/diretorio-consultas.log` e que não existe leitura de `dados/diretorio.json` (`grep -rn diretorio.json esteira/` vazio)
-- [ ] 5.2 Implementar os modelos Pydantic em `esteira/modelos.py`: `PedidoExtraido` (`tipo`, `pessoa`, `time`, `cargo`, `nivel`, `time_citado`, `cargo_citado`, `nivel_citado`) e os objetos da API; verificar que o schema não aceita campo de acessos
-- [ ] 5.3 Implementar `esteira/agente.py`: `LlmAgent` com `output_schema=PedidoExtraido`, modelo de `ESTEIRA_MODELO`, instrução em português com o catálogo de ids vindo do state (preenchido via MCP), a regra "não invente, deixe null" e o histórico de perguntas e respostas do RH; configurar retentativa de 429/503 do Gemini; verificar com os 6 textos do fluxo do avaliador que a extração bate com os cenários de `specs/interpretacao-de-pedidos` (registrar a saída num script `scripts/testar_agente.py`)
-- [ ] 5.4 Escrever no README (Arquitetura) a descrição do agente e o motivo de usar uma chamada sem ferramentas com catálogo do MCP (D2); verificar a coerência com o código
+- [x] 5.1 Implementar `esteira/diretorio.py`, um cliente MCP (`mcp.ClientSession` + `streamablehttp_client` em `NIMBUS_DIRETORIO_URL`) com `listar_times`, `consultar_time`, `listar_cargos` e `consultar_colaborador`; verificar que cada chamada aparece em `var/diretorio-consultas.log` e que não existe leitura de `dados/diretorio.json` (`grep -rn diretorio.json esteira/` vazio)
+- [x] 5.2 Implementar os modelos Pydantic em `esteira/modelos.py`: `PedidoExtraido` (`tipo`, `pessoa`, `time`, `cargo`, `nivel`, `time_citado`, `cargo_citado`, `nivel_citado`) e os objetos da API; verificar que o schema não aceita campo de acessos
+- [x] 5.3 Implementar `esteira/agente.py`: `LlmAgent` com `output_schema=PedidoExtraido`, modelo de `ESTEIRA_MODELO`, instrução em português com o catálogo de ids vindo do state (preenchido via MCP), a regra "não invente, deixe null" e o histórico de perguntas e respostas do RH; configurar retentativa de 429/503 do Gemini; verificar com os 6 textos do fluxo do avaliador que a extração bate com os cenários de `specs/interpretacao-de-pedidos` (registrar a saída num script `scripts/testar_agente.py`)
+- [x] 5.4 Escrever no README (Arquitetura) a descrição do agente e o motivo de usar uma chamada sem ferramentas com catálogo do MCP (D2); verificar a coerência com o código
 - [ ] 5.5 [Revisão] Confirmar que o modelo nunca produz e-mail nem acessos, que time e cargo inexistentes viram `null` + `*_citado`, e que não há leitura direta do JSON do diretório
 
 ## 6. Workflow ADK (Garantias 2 e 4)

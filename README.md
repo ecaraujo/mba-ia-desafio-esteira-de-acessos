@@ -1,6 +1,20 @@
 # Acesso na medida: a esteira de acessos da Nimbus
 
-## Como rodar
+## Arquitetura
+
+`esteira/agente.py:criar_agente` instancia um `LlmAgent` com
+`output_schema=PedidoExtraido`, sem ferramentas e com uma chamada por
+interpretação. `esteira/diretorio.py` busca o catálogo via MCP; o modelo
+recebe ids/nomes de times, cargos e níveis, o texto original e o histórico RH.
+Não recebe a política nem escolhe acessos ou e-mail. A validação determinística
+do workflow volta ao MCP antes de qualquer escrita.
+
+O modelo padrão passou a `gemini-3.5-flash-lite`: o endpoint do Google
+recusou `gemini-2.5-flash` com HTTP 404 para novos usuários. O substituto
+recomendado pela API passou nos seis textos de `scripts/testar_agente.py`.
+O schema mantém validação local `extra="forbid"`, mas omite
+`additionalProperties` no schema enviado, pois o endpoint 2.5 rejeitou
+essa propriedade com HTTP 400. Não foi necessário desabilitar validação.
 
 ## Garantias
 
