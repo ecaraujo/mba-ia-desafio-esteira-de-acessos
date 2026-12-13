@@ -3,9 +3,7 @@
 ## Purpose
 
 Aplica nos quatro sistemas da Nimbus (e-mail, GitHub, chat, nuvem), em paralelo e com efeito único, a criação ou revogação dos acessos decididos pela política, resistindo a indisponibilidade e a respostas de erro depois de gravar.
-
 ## Requirements
-
 ### Requirement: Quatro sistemas em paralelo
 Numa admissão ou desligamento, o sistema SHALL atender e-mail, GitHub, chat e nuvem em ramos concorrentes e só concluir quando todos terminarem.
 
@@ -18,15 +16,19 @@ Numa admissão ou desligamento, o sistema SHALL atender e-mail, GitHub, chat e n
 - **THEN** o pedido só passa para `concluido` depois que os quatro terminaram
 
 ### Requirement: Retentativa até concluir
-Diante de 503 (indisponível), 504 (gravou e falhou), erro de rede ou timeout, o sistema SHALL repetir a operação com espera crescente até concluir, sem desistir antes de esgotar um limite generoso de tentativas.
+Diante de indisponibilidade transitória, erro de rede ou timeout, o sistema SHALL repetir a operação com espera crescente limitada. Na admissão admite-se um limite de tentativas. No desligamento, consultas e remoções SHALL continuar até a recuperação do sistema.
 
 #### Scenario: Chat indisponível três vezes
-- **WHEN** `/admin/falhas` liga `{"chat": {"modo": "indisponivel", "vezes": 3}}` e a Renata é admitida
+- **WHEN** o chat responde 503 três vezes na admissão de Renata
 - **THEN** o pedido conclui e cada canal dela tem exatamente um registro
 
 #### Scenario: E-mail indisponível no desligamento
-- **WHEN** `{"email": {"modo": "indisponivel", "vezes": 2}}` está ligado e a Priscila é desligada
-- **THEN** o pedido conclui e `nimbus-verificar --pessoa priscila.alencar@nimbus.dev --desligado` sai com código 0
+- **WHEN** o e-mail responde 503 duas vezes no desligamento de Priscila
+- **THEN** o pedido conclui e o verificador de desligamento sai com código 0
+
+#### Scenario: Indisponibilidade prolongada
+- **WHEN** uma consulta ou remoção falha mais de trinta vezes consecutivas por indisponibilidade e depois o sistema se recupera
+- **THEN** o mesmo pedido conclui e a trilha contém as tentativas com seus resultados
 
 ### Requirement: Nenhuma chamada com efeito duplicado
 Nenhuma chamada registrada em `GET /admin/registro` SHALL ter efeito `duplicado` por causa da esteira, inclusive durante as retentativas. Criar o repetido e limpar depois MUST NOT ser usado.
@@ -67,3 +69,14 @@ O desligamento SHALL atuar apenas sobre recursos do e-mail da pessoa desligada: 
 #### Scenario: Priscila intacta
 - **WHEN** o Marcos é desligado
 - **THEN** `GET /admin/estado?email=priscila.alencar@nimbus.dev` continua com todos os acessos dela
+
+### Requirement: Registro das remoções confirmadas
+O pedido SHALL registrar cada acesso efetivamente revogado uma única vez assim que sua remoção for confirmada, inclusive enquanto outras remoções do mesmo ramo aguardam o sistema.
+
+#### Scenario: Progresso parcial de um ramo
+- **WHEN** um canal já foi removido e outro ainda aguarda a recuperação do chat
+- **THEN** o primeiro já consta em `acessos.revogados` e ao final ambos constam exatamente uma vez
+
+#### Scenario: Remoção aplicada antes do erro
+- **WHEN** o sistema remove um vínculo da pessoa e responde 504
+- **THEN** a revogação confirmada consta uma vez no resumo e a trilha preserva o erro recebido
