@@ -38,7 +38,7 @@ def criar_agente() -> LlmAgent:
         model=Gemini(
             model=MODELO,
             retry_options=types.HttpRetryOptions(
-                attempts=2, initial_delay=1, max_delay=5,
+                attempts=6, initial_delay=4, max_delay=60,
                 http_status_codes=[429, 503],
             ),
         ),

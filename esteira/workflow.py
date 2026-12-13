@@ -57,9 +57,9 @@ def construir_workflow(repositorio: Repositorio) -> Workflow:
             else:
                 ctx.state["email"] = colaborador["email"]
         elif not problemas:
-            time = await diretorio.consultar_time(pedido["time"] or "")
-            cargos = await diretorio.listar_cargos()
-            if not pedido["time"] or not time["encontrado"]:
+            time = await diretorio.consultar_time(pedido["time"]) if pedido["time"] else None
+            cargos = ctx.state["catalogo"]
+            if not time or not time["encontrado"]:
                 citado = ctx.state["extracao"].get("time_citado")
                 problemas.append(f"Qual e o time valido de {pedido['pessoa']}?"
                                  + (f" {citado} nao existe no diretorio." if citado else ""))
@@ -151,15 +151,19 @@ def construir_workflow(repositorio: Repositorio) -> Workflow:
             response_schema=RespostaGestor,
         )
 
-    @node(retry_config=repeticao)
-    async def prov_sensiveis(ctx: Context, node_input):
+    @node
+    async def registrar_decisao(ctx: Context, node_input):
         if node_input.get("dispensada"):
-            return []
+            return {"aprovado": False}
         decisao = RespostaGestor.model_validate(node_input)
         registrar(ctx, "decisao_gestor", {
             "gestor": ctx.state["gestor"], "aprovado": decisao.aprovado,
         })
-        if decisao.aprovado:
+        return decisao.model_dump()
+
+    @node(retry_config=repeticao)
+    async def prov_sensiveis(ctx: Context, node_input):
+        if node_input["aprovado"]:
             return await provisionar(ctx, ctx.state["sensiveis"])
         return []
 
@@ -222,7 +226,7 @@ def construir_workflow(repositorio: Repositorio) -> Workflow:
                        "desligamento": calcular_revogacao}),
             (perguntar_rh, registrar_resposta, interpretar),
             (calcular_politica, (*ramos, pedir_aprovacao)),
-            (pedir_aprovacao, prov_sensiveis),
+            (pedir_aprovacao, registrar_decisao, prov_sensiveis),
             ((*ramos, prov_sensiveis), juntar, concluir),
             (calcular_revogacao, revogacoes),
             (revogacoes, juntar_revogacao, concluir),

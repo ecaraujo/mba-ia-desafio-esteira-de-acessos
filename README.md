@@ -18,7 +18,7 @@ validar -- admissao ---> calcular_politica
                          |-> prov_github ----|
                          |-> prov_chat ------|-> juntar_admissao -> concluir
                          |-> prov_nuvem -----|
-                         |-> pedir_aprovacao (RequestInput) -> prov_sensiveis --|
+                         |-> pedir_aprovacao -> registrar_decisao -> prov_sensiveis --|
 validar -- desligamento -> calcular_revogacao
                          |-> rev_email ------|
                          |-> rev_github -----|-> juntar_desligamento -> concluir
@@ -32,13 +32,16 @@ validar -- desligamento -> calcular_revogacao
   [esteira/agente.py](esteira/agente.py): `output_schema=PedidoExtraido`,
   sem ferramentas, uma chamada por interpretação. Recebe catálogo e histórico
   RH; não recebe política, não gera e-mail nem lista de acessos.
+  Um intérprete basta para extrair os campos em uma chamada. As consultas
+  MCP ficam em código para que todo pedido passe pelas mesmas verificações.
 - `registrar_extracao` valida a saída em Pydantic e grava o pedido;
   `validar` confere os ids e a pessoa do desligamento pelo MCP.
   Dados ausentes ou inexistentes abrem pergunta sem escrita nos sistemas.
 - `calcular_politica` separa acessos comuns e sensíveis em código.
   Quatro nós `prov_*` atendem os sistemas simultaneamente.
 - `pedir_aprovacao` é irmão desses quatro nós: sua pausa não impede a criação
-  dos comuns. `prov_sensiveis` só cria após resposta positiva do gestor.
+  dos comuns. `registrar_decisao` grava a decisão uma vez antes das retentativas
+  de `prov_sensiveis`, que só cria após resposta positiva do gestor.
 - `calcular_revogacao` usa o universo da política; quatro nós `rev_*` removem
   somente os acessos da pessoa.
 - Duas junções `JoinNode` independentes esperam os predecessores da rota
@@ -65,6 +68,11 @@ invocação. Reenvio recebe 409 antes de executar qualquer nó.
 
 Pedido inexistente retorna 404; corpo inválido ou tipo de resposta incompatível
 retorna 422, sem consumir a pendência.
+No processo único da API, `Servico.consultar` aguarda a execução protegida
+pelo mesmo lock de abertura e resposta. O GET devolve o estado após conclusão,
+pausa humana ou falha terminal. Eventos intermediários ficam na trilha como
+`erro_adk`. Uma falha terminal fecha qualquer pendência aberta na mesma
+transação que registra `falhou`.
 
 [esteira/auditoria.py](esteira/auditoria.py), `AuditoriaPlugin`, registra
 mensagens, perguntas `RequestInput` e erros dos eventos ADK. As funções do
@@ -93,6 +101,15 @@ e devolve itens com `horario`, `etapa` e `detalhe`.
 - O endpoint recusou `gemini-2.5-flash` com 404 para novos usuários.
   O padrão passou ao `gemini-3.5-flash-lite`, recomendado pela API e validado
   nos seis textos de [scripts/testar_agente.py](scripts/testar_agente.py).
+  Uma chamada por interpretação limita consumo e latência. A cota disponível
+  depende do projeto do AI Studio. Para 429 e 503, o SDK faz até seis tentativas,
+  com espera exponencial e jitter até 60 s. A versão do SDK fixada no projeto
+  calcula a espera localmente e não aplica o `retryDelay` do servidor.
+  Se as tentativas se esgotarem ao
+  interpretar uma resposta do RH antes da política ou revogação, a API reabre
+  a mesma pendência e registra o motivo. Reenviar a resposta inicia uma nova
+  invocação na mesma sessão com o histórico do RH, pois o ADK já consumiu
+  o interrupt anterior.
 - O endpoint 2.5 rejeitou `additionalProperties` no schema de transporte
   (400). [esteira/modelos.py](esteira/modelos.py) omite essa propriedade no
   JSON Schema enviado, mas mantém `extra="forbid"` na validação local.
@@ -114,9 +131,15 @@ primeiro nome e último sobrenome, em minúsculas.
 
 [esteira/workflow.py](esteira/workflow.py), `pedir_aprovacao` emite
 `RequestInput` com gestor obtido pelo MCP e os acessos calculados.
-`prov_sensiveis` valida `RespostaGestor` e só chama os clientes se
+`registrar_decisao` valida `RespostaGestor` e `prov_sensiveis` só chama os clientes se
 `aprovado` for verdadeiro; recusa termina sem sensíveis.
-A decisão não passa pelo modelo. Pendências e eventos ficam em disco.
+A decisão é o booleano enviado pelo gestor. Em [servico.py](esteira/servico.py),
+`Servico.__init__` usa `SqliteSessionService` para preservar a sessão.
+Em [repositorio.py](esteira/repositorio.py), `abrir_pendencia` persiste a pausa,
+o índice único `pendencia_aberta` garante uma espera por pedido e
+`consumir_pendencia` fecha a pausa atomicamente. `Servico.responder` retoma
+a aprovação com seu `invocation_id` e uma `FunctionResponse`. O reenvio
+encontra a pendência fechada e recebe 409.
 
 ### 3. Cada acesso acontece uma vez só
 
@@ -133,6 +156,10 @@ de rede ou de timeout (30 s), a espera cresce de 0,5 a 8 s, com jitter.
 Na admissão, cada operação tem até 10 tentativas e os nós de provisionamento
 usam `RetryConfig(max_attempts=3)`. No desligamento, cada consulta e remoção
 continua tentando enquanto o sistema estiver indisponível.
+O cliente trata falhas de cada chamada. A retentativa do nó de admissão
+recupera o ramo quando uma operação esgota suas tentativas. As chaves,
+as consultas antes das escritas e os status aceitos são definidos em código,
+independentemente do que o modelo extraiu.
 
 ### 4. Os quatro sistemas em paralelo
 
@@ -161,9 +188,10 @@ Na raiz do projeto, com Python 3.12+ e [uv](https://docs.astral.sh/uv/):
 
 ```powershell
 Copy-Item .env.example .env
-# Preencha GOOGLE_API_KEY no arquivo local, nunca no Git.
-uv sync
 ```
+
+Em bash (Linux ou macOS), use `cp .env.example .env`. Preencha
+`GOOGLE_API_KEY` no arquivo local e execute `uv sync` na raiz.
 
 Variáveis de [.env.example](.env.example):
 
@@ -200,35 +228,38 @@ Verificações disponíveis (os dois serviços externos devem estar no ar,
 exceto no spike):
 
 ```powershell
-uv run python scripts\spike_workflow.py
-uv run python scripts\testar_sistemas.py
-uv run python scripts\testar_agente.py
-uv run python scripts\testar_workflow.py
-uv run python scripts\testar_auditoria.py
-uv run python scripts\testar_api.py
+uv run python scripts/spike_workflow.py
+uv run python scripts/testar_sistemas.py
+uv run python scripts/testar_agente.py
+uv run python scripts/testar_workflow.py
+uv run python scripts/testar_auditoria.py
+uv run python scripts/testar_api.py
 ```
 
 Os scripts de sistemas/workflow fazem reset dos serviços: não execute
 durante um pedido real. Os scripts do agente/workflow consomem cota Gemini.
-Não há dublê de modelo. As pastas protegidas permanecem inalteradas.
+O ensaio adicional `uv run python scripts/testar_achados_revisao.py` usa
+simuladores Nimbus exclusivos e simula as respostas HTTP do Gemini para
+forçar 429 e 503, verificar a reabertura e testar retentativas de nós.
 
 `testar_api.py` inicia e encerra sua própria API na porta 8000 (deixe-a livre),
 encerra o processo de verdade e inicia outro durante a aprovação do Tiago,
 conferindo a pendência, a trilha e o 409 no reenvio. No Windows, espera
 também a liberação da porta antes de iniciar o processo seguinte.
 
-Fluxo completo do avaliador (serviços Nimbus no ar, porta 8000 livre):
+Para o fluxo completo, suba os serviços Nimbus e deixe a porta 8000 livre.
+A validação das specs usa a CLI `openspec` disponível no PATH.
 
 ```powershell
-uv run python scripts\fluxo_avaliador.py
-uv run python scripts\conferir_entrega.py
-openspec validate esteira-de-acessos --strict
+uv run python scripts/fluxo_avaliador.py
+uv run python scripts/conferir_entrega.py
+openspec validate --specs --strict
 ```
 
 O fluxo faz resets entre cenários, usa Gemini real e encerra/reinicia sua
 própria API no passo 7. Ao terminar, encerra a API e desliga todas as falhas.
 Para usar sua API existente e fazer o reinício manual com Ctrl+C, execute
-`uv run python scripts\fluxo_avaliador.py --reinicio-manual`.
+`uv run python scripts/fluxo_avaliador.py --reinicio-manual`.
 Os verificadores são executados com o mesmo interpretador
 (`python -m nimbus.verificar`), equivalente a `uv run nimbus-verificar`.
 `conferir_entrega.py` verifica o índice do Git: inclua os arquivos pretendidos

@@ -129,11 +129,38 @@ class Repositorio:
             if cursor.rowcount != 1:
                 raise PendenciaNaoEncontrada(pendencia_id)
 
+    def reabrir_pendencia_rh(self, pedido_id: str, pendencia_id: str, detalhe: dict) -> bool:
+        with self.conectar() as con:
+            con.execute("BEGIN IMMEDIATE")
+            iniciou_acessos = con.execute(
+                "SELECT 1 FROM trilha WHERE pedido_id=? AND etapa IN ('politica', 'revogacao') LIMIT 1",
+                (pedido_id,),
+            ).fetchone()
+            if iniciou_acessos:
+                return False
+            con.execute("UPDATE pendencias SET aberta=1 WHERE pedido_id=? AND id=?",
+                        (pedido_id, pendencia_id))
+            # O interrupt original já foi respondido. NULL indica nova interpretação.
+            con.execute("UPDATE pedidos SET situacao='aguardando_resposta', invocation_id=NULL WHERE id=?",
+                        (pedido_id,))
+            self._inserir_evento(con, pedido_id, "pendencia_reaberta",
+                                 {"pendencia_id": pendencia_id, **detalhe})
+            return True
+
+    def falhar(self, pedido_id: str, detalhe: dict):
+        with self.conectar() as con:
+            con.execute("UPDATE pendencias SET aberta=0 WHERE pedido_id=? AND aberta=1", (pedido_id,))
+            con.execute("UPDATE pedidos SET situacao='falhou' WHERE id=?", (pedido_id,))
+            self._inserir_evento(con, pedido_id, "falha", detalhe)
+
+    def _inserir_evento(self, con, pedido_id, etapa, detalhe):
+        con.execute("INSERT INTO trilha(pedido_id,horario,etapa,detalhe_json) VALUES (?,?,?,?)",
+                    (pedido_id, datetime.now(timezone.utc).isoformat(), etapa,
+                     json.dumps(detalhe, ensure_ascii=False)))
+
     def registrar(self, pedido_id: str, etapa: str, detalhe):
         with self.conectar() as con:
-            con.execute("INSERT INTO trilha(pedido_id,horario,etapa,detalhe_json) VALUES (?,?,?,?)",
-                (pedido_id, datetime.now(timezone.utc).isoformat(), etapa,
-                 json.dumps(detalhe, ensure_ascii=False)))
+            self._inserir_evento(con, pedido_id, etapa, detalhe)
 
     def trilha(self, pedido_id: str):
         self.obter(pedido_id)

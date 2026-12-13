@@ -6,6 +6,7 @@ from google.adk.apps import App
 from google.adk.runners import Runner
 from google.adk.sessions.sqlite_session_service import SqliteSessionService
 from google.genai import types
+from google.genai.errors import APIError
 
 from esteira.auditoria import AuditoriaPlugin
 from esteira.config import BANCO_SESSOES
@@ -18,6 +19,12 @@ logger = logging.getLogger(__name__)
 
 class RespostaInvalida(Exception):
     pass
+
+
+def _erro_gemini_transitorio(erro: BaseException) -> bool:
+    if isinstance(erro, BaseExceptionGroup):
+        return all(_erro_gemini_transitorio(e) for e in erro.exceptions)
+    return isinstance(erro, APIError) and erro.code in (429, 503)
 
 
 class Servico:
@@ -58,8 +65,21 @@ class Servico:
             if not isinstance(resposta, esperado):
                 raise RespostaInvalida(f"A pendencia {pendencia['tipo']} exige {esperado.__name__}.")
             invocation_id = self.repositorio.invocacao(pedido_id)
-            if not invocation_id:
-                raise RuntimeError("Pendencia sem invocacao persistida.")
+            if invocation_id is None and isinstance(resposta, RespostaRH):
+                sessao = await self.sessoes.get_session(
+                    app_name="nimbus_esteira", user_id="rh", session_id=pedido_id,
+                )
+                if sessao is None:
+                    raise RuntimeError("Sessao do pedido ausente.")
+                historico = [*sessao.state.get("historico", []),
+                             {"pergunta": pendencia["mensagem"], "resposta": resposta.texto}]
+                self.repositorio.consumir_pendencia(pedido_id, pendencia_id)
+                self.repositorio.registrar(pedido_id, "resposta_rh", resposta.model_dump())
+                mensagem = types.Content(role="user", parts=[types.Part(text=resposta.texto)])
+                return await self._executar(pedido_id, mensagem, pendencia_rh=pendencia_id,
+                                            estado={"historico": historico})
+            if invocation_id is None:
+                raise RuntimeError("Aprovacao sem invocacao persistida.")
             self.repositorio.consumir_pendencia(pedido_id, pendencia_id)
             mensagem = types.Content(role="user", parts=[types.Part(
                 function_response=types.FunctionResponse(
@@ -67,26 +87,27 @@ class Servico:
                     response=resposta.model_dump(),
                 )
             )])
-            return await self._executar(pedido_id, mensagem, invocation_id)
+            return await self._executar(pedido_id, mensagem, invocation_id,
+                                        pendencia_rh=pendencia_id if isinstance(resposta, RespostaRH) else None)
 
-    def _falhar(self, pedido_id: str, detalhe: dict):
-        self.repositorio.atualizar(pedido_id, situacao="falhou")
-        self.repositorio.registrar(pedido_id, "falha", detalhe)
-        logger.error("Falha no pedido %s: %s", pedido_id, detalhe)
+    async def consultar(self, pedido_id: str):
+        async with self.lock:
+            return self.repositorio.obter(pedido_id)
 
     async def _executar(
-        self, pedido_id: str, mensagem: types.Content, invocation_id: str | None = None
+        self, pedido_id: str, mensagem: types.Content, invocation_id: str | None = None,
+        *, pendencia_rh: str | None = None, estado: dict | None = None,
     ):
+        erro_interpretacao = None
         try:
             async for evento in self.runner.run_async(
                 user_id="rh", session_id=pedido_id,
-                invocation_id=invocation_id, new_message=mensagem,
+                invocation_id=invocation_id, new_message=mensagem, state_delta=estado,
             ):
                 self.repositorio.atualizar(pedido_id, invocation_id=evento.invocation_id)
-                if evento.error_code:
-                    self._falhar(pedido_id, {
-                        "codigo": evento.error_code, "mensagem": evento.error_message,
-                    })
+                if (evento.node_info and evento.node_info.path.split("/")[-1] == "interpretar"
+                        and evento.error_code in {"RESOURCE_EXHAUSTED", "UNAVAILABLE"}):
+                    erro_interpretacao = {"codigo": evento.error_code}
                 for chamada in evento.get_function_calls():
                     if chamada.name == "adk_request_input":
                         args = chamada.args
@@ -95,20 +116,19 @@ class Servico:
                             **args["payload"],
                         })
         except Exception as erro:
-            # O ADK emite o evento de erro do nó e depois propaga a exceção
-            # (inclusive ExceptionGroup vinda de TaskGroup). A API precisa
-            # devolver o objeto do contrato com situacao "falhou", nunca 500.
+            detalhe = {"codigo": type(erro).__name__, "mensagem": str(erro)}
+            if _erro_gemini_transitorio(erro):
+                erro_interpretacao = detalhe
             logger.exception("Execucao do pedido %s interrompida", pedido_id)
-            if self.repositorio.obter(pedido_id)["situacao"] != "falhou":
-                self._falhar(pedido_id, {
-                    "codigo": type(erro).__name__, "mensagem": str(erro),
-                })
-        resultado = self.repositorio.obter(pedido_id)
-        if resultado["situacao"] != "concluido" and resultado["pendencia"] is None:
-            if resultado["situacao"] != "falhou":
-                self._falhar(pedido_id, {
-                    "codigo": "WorkflowIncompleto",
-                    "mensagem": "Workflow encerrou sem conclusao ou pendencia.",
-                })
+        else:
             resultado = self.repositorio.obter(pedido_id)
-        return resultado
+            if resultado["situacao"] == "concluido" or resultado["pendencia"]:
+                return resultado
+            detalhe = {"codigo": "WorkflowIncompleto",
+                       "mensagem": "Workflow encerrou sem conclusao ou pendencia."}
+        if pendencia_rh and erro_interpretacao and self.repositorio.reabrir_pendencia_rh(
+            pedido_id, pendencia_rh, erro_interpretacao
+        ):
+            return self.repositorio.obter(pedido_id)
+        self.repositorio.falhar(pedido_id, detalhe)
+        return self.repositorio.obter(pedido_id)

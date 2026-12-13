@@ -48,11 +48,12 @@ class ResponderPedido(BaseModel):
 
 
 class Pendencia(BaseModel):
+    model_config = ConfigDict(extra="allow")
     id: str
     tipo: Literal["dado_faltante", "aprovacao"]
     mensagem: str
-    gestor: dict[str, str] | None = None
-    acessos_sensiveis: list[Acesso] | None = None
+    gestor: dict[str, str] | None = Field(default=None, exclude_if=lambda valor: valor is None)
+    acessos_sensiveis: list[Acesso] | None = Field(default=None, exclude_if=lambda valor: valor is None)
 
 
 class Acessos(BaseModel):
@@ -63,6 +64,6 @@ class Acessos(BaseModel):
 class PedidoPublico(BaseModel):
     pedido_id: str
     situacao: Literal["aguardando_resposta", "concluido", "falhou"]
-    pendencia: dict[str, Any] | None
+    pendencia: Pendencia | None
     pedido: Pedido | None
     acessos: Acessos
