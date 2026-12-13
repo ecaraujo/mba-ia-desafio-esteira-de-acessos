@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from itertools import count
 import random
 from typing import Any
 
@@ -11,8 +12,9 @@ Auditar = Callable[[dict[str, Any]], None]
 
 
 class ClienteHTTP:
-    def __init__(self, auditar: Auditar):
+    def __init__(self, auditar: Auditar, *, limite_tentativas: int | None = 10):
         self.auditar = auditar
+        self.limite_tentativas = limite_tentativas
         self.cliente = httpx.AsyncClient(base_url=SISTEMAS_URL, timeout=30)
 
     async def __aenter__(self):
@@ -31,7 +33,8 @@ class ClienteHTTP:
         antes: Callable[[], Awaitable[bool]] | None = None,
         **opcoes,
     ) -> httpx.Response | None:
-        for tentativa in range(1, 11):
+        espera = 0.5
+        for tentativa in count(1):
             if antes is not None and await antes():
                 return None
             detalhe = {
@@ -40,25 +43,29 @@ class ClienteHTTP:
             }
             try:
                 resposta = await self.cliente.request(metodo, caminho, **opcoes)
-            except (httpx.TimeoutException, httpx.NetworkError) as erro:
+            except (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError) as erro:
                 self.auditar({
                     **detalhe, "status": None,
                     "resultado": type(erro).__name__,
                 })
-                if tentativa == 10:
+                if tentativa == self.limite_tentativas:
                     raise
             else:
+                try:
+                    resultado = resposta.json() if resposta.content else None
+                except ValueError:
+                    resultado = resposta.text
                 self.auditar({
                     **detalhe, "status": resposta.status_code,
-                    "resultado": resposta.json() if resposta.content else None,
+                    "resultado": resultado,
                 })
                 if resposta.status_code in aceitos:
                     return resposta
-                if resposta.status_code < 500 or tentativa == 10:
+                if resposta.status_code < 500 or tentativa == self.limite_tentativas:
                     resposta.raise_for_status()
                     raise RuntimeError(f"Status inesperado: {resposta.status_code}")
-            await asyncio.sleep(min(8, 0.5 * 2 ** (tentativa - 1)) + random.uniform(0, .2))
-        raise RuntimeError("Retentativas esgotadas.")
+            await asyncio.sleep(espera + random.uniform(0, .2))
+            espera = min(8, espera * 2)
 
     async def consultar(self, sistema: str, caminho: str, **opcoes):
         resposta = await self.executar_com_retentativa(

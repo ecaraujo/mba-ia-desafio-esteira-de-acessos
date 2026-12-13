@@ -128,11 +128,11 @@ A decisão não passa pelo modelo. Pendências e eventos ficam em disco.
 | Nuvem | [nuvem.py](esteira/sistemas/nuvem.py), `criar` | GET por e-mail antes de **cada tentativa**; papel existente impede POST |
 
 [esteira/sistemas/_http.py](esteira/sistemas/_http.py),
-`ClienteHTTP.executar_com_retentativa`: timeout de 30 s, backoff exponencial
-de 0,5 a 8 s com jitter, até 10 tentativas para 5xx/rede/timeout; cada chamada
-é auditada. `RetryConfig(max_attempts=3)` nos nós é uma rede adicional segura:
-os clientes são idempotentes. Não se cria duplicado para limpar depois.
-Nenhum retry ou chave depende do modelo.
+`ClienteHTTP.executar_com_retentativa` audita cada tentativa. Nas falhas 5xx,
+de rede ou de timeout (30 s), a espera cresce de 0,5 a 8 s, com jitter.
+Na admissão, cada operação tem até 10 tentativas e os nós de provisionamento
+usam `RetryConfig(max_attempts=3)`. No desligamento, cada consulta e remoção
+continua tentando enquanto o sistema estiver indisponível.
 
 ### 4. Os quatro sistemas em paralelo
 
@@ -151,6 +151,8 @@ As funções `revogar` dos clientes consultam e verificam o estado final.
 E-mail/GitHub/chat removem pelo e-mail da pessoa; a nuvem consulta por esse
 e-mail, rejeita dados de terceiros e remove somente os ids filtrados,
 até não restar atribuição. DELETE 404 é sucesso sem efeito adicional.
+O ramo grava cada remoção confirmada em `acessos.revogados` enquanto os
+demais recursos continuam em paralelo. A junção aguarda todos os ramos.
 As remoções não dependem de seleção do modelo nem de aprovação humana.
 
 ## Como rodar

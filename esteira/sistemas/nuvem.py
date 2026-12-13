@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Callable
 
 from esteira.sistemas._http import ClienteHTTP
 
@@ -23,14 +24,18 @@ async def criar(http: ClienteHTTP, email: str, papel: str):
     )
 
 
-async def revogar(http: ClienteHTTP, email: str):
-    for _ in range(10):
+async def revogar(http: ClienteHTTP, email: str, ao_remover: Callable[[str], None] | None = None):
+    async def remover(atribuicao):
+        await http.executar_com_retentativa(
+            "nuvem", "DELETE", f"/nuvem/papeis/{atribuicao['id']}", aceitos=(204, 404)
+        )
+        if ao_remover is not None:
+            ao_remover(atribuicao["papel"])
+
+    while True:
         atribuicoes = await listar(http, email)
         if not atribuicoes:
             return
-        await asyncio.gather(*(
-            http.executar_com_retentativa(
-                "nuvem", "DELETE", f"/nuvem/papeis/{a['id']}", aceitos=(204, 404)
-            ) for a in atribuicoes
-        ))
-    raise RuntimeError(f"Atribuicoes ainda ativas na nuvem: {email}")
+        async with asyncio.TaskGroup() as grupo:
+            for atribuicao in atribuicoes:
+                grupo.create_task(remover(atribuicao))

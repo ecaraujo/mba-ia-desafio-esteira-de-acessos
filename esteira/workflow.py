@@ -8,7 +8,7 @@ from esteira import diretorio
 from esteira.agente import criar_agente
 from esteira.email import derivar_email
 from esteira.modelos import Pedido, PedidoExtraido, RespostaGestor, RespostaRH
-from esteira.politica import Acesso, calcular_acessos, separar_sensiveis, universo_revogacao
+from esteira.politica import Acesso, Sistema, calcular_acessos, separar_sensiveis, universo_revogacao
 from esteira.repositorio import Repositorio
 from esteira.sistemas import chat, email, github, nuvem
 from esteira.sistemas._http import ClienteHTTP
@@ -169,37 +169,40 @@ def construir_workflow(repositorio: Repositorio) -> Workflow:
         registrar(ctx, "revogacao", ctx.state["revogacao"])
         return ctx.state["revogacao"]
 
-    def ramo_revogacao(sistema: str):
+    def ramo_revogacao(sistema: Sistema):
         async def executar(ctx: Context):
             endereco = ctx.state["email"]
             acessos = [a for a in ctx.state["revogacao"] if a["sistema"] == sistema]
+            removidos = []
+
+            def registrar_remocao(recurso: str):
+                acesso = Acesso(sistema=sistema, recurso=recurso)
+                repositorio.adicionar_acesso(ctx.session.id, "revogados", acesso)
+                if acesso not in removidos:
+                    removidos.append(acesso)
+
             async with ClienteHTTP(
-                lambda detalhe: registrar(ctx, "chamada_sistema", detalhe)
+                lambda detalhe: registrar(ctx, "chamada_sistema", detalhe),
+                limite_tentativas=None,
             ) as http:
                 if sistema == "nuvem":
-                    atribuicoes = await nuvem.listar(http, endereco)
-                    acessos = [
-                        {"sistema": "nuvem", "recurso": a["papel"]}
-                        for a in atribuicoes
-                    ]
-                    await nuvem.revogar(http, endereco)
+                    await nuvem.revogar(http, endereco, registrar_remocao)
                 elif sistema == "email":
-                    if not await email.revogar(http, endereco):
-                        acessos = []
+                    if await email.revogar(http, endereco):
+                        registrar_remocao("conta")
                 else:
                     revogar = github.revogar if sistema == "github" else chat.revogar
-                    tarefas = []
+
+                    async def remover(recurso: str):
+                        if await revogar(http, endereco, recurso):
+                            registrar_remocao(recurso)
+
                     async with asyncio.TaskGroup() as grupo:
                         for acesso in acessos:
-                            tarefas.append(grupo.create_task(
-                                revogar(http, endereco, acesso["recurso"])
-                            ))
-                    acessos = [a for a, t in zip(acessos, tarefas) if t.result()]
-                for acesso in acessos:
-                    repositorio.adicionar_acesso(ctx.session.id, "revogados", acesso)
-            return acessos
+                            grupo.create_task(remover(acesso["recurso"]))
+            return removidos
 
-        return node(executar, name=f"rev_{sistema}", retry_config=repeticao)
+        return node(executar, name=f"rev_{sistema}")
 
     @node
     async def concluir(ctx: Context):
