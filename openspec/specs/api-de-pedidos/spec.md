@@ -3,9 +3,7 @@
 ## Purpose
 
 Expõe ao RH e aos gestores, em `http://localhost:8000`, o contrato HTTP exato do enunciado para abrir pedidos, responder pendências e consultar pedidos e trilhas.
-
 ## Requirements
-
 ### Requirement: Objeto de pedido
 As rotas `POST /pedidos`, `POST /pedidos/{pedido_id}/respostas` e `GET /pedidos/{pedido_id}` SHALL devolver o mesmo objeto JSON com exatamente os campos `pedido_id`, `situacao`, `pendencia`, `pedido` e `acessos`. `situacao` é `aguardando_resposta`, `concluido` ou `falhou`; `pendencia` é `null` ou um objeto com `id`, `tipo` (`dado_faltante` ou `aprovacao`) e `mensagem`; `acessos` tem `criados` e `revogados`.
 
@@ -59,3 +57,18 @@ A API SHALL subir em `http://localhost:8000` com um único comando documentado, 
 #### Scenario: Ambiente limpo
 - **WHEN** o avaliador copia `.env.example` para `.env`, preenche a chave, roda `uv sync` e o comando do README
 - **THEN** a API responde em `http://localhost:8000`
+
+### Requirement: Recuperação e consulta consistente
+A API SHALL reabrir a mesma pendência do RH quando uma falha transitória de interpretação esgotar as tentativas antes do provisionamento. Consultas SHALL devolver estados estáveis. A ausência do pedido SHALL ter precedência sobre a validação do corpo.
+
+#### Scenario: Reenvio após indisponibilidade
+- **WHEN** o Gemini se recupera e o RH reenvia sua resposta à pendência reaberta
+- **THEN** a interpretação usa o histórico da sessão e o pedido pode prosseguir
+
+#### Scenario: Falha terminal com aprovação aberta
+- **WHEN** um ramo irmão da aprovação falha definitivamente
+- **THEN** o pedido fica em `falhou` com pendência nula
+
+#### Scenario: Pedido ausente com JSON inválido
+- **WHEN** o RH responde a um pedido inexistente com corpo inválido
+- **THEN** a API responde 404

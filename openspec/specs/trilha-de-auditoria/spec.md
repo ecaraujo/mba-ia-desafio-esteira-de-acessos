@@ -3,9 +3,7 @@
 ## Purpose
 
 Mantém, para cada pedido, um histórico ordenado e persistente que explica toda mudança de acesso: o que foi entendido, o que foi perguntado, quem decidiu e o que cada sistema respondeu.
-
 ## Requirements
-
 ### Requirement: Conteúdo da trilha
 A trilha de cada pedido SHALL registrar, em ordem, itens com `horario`, `etapa` e `detalhe` para: o texto recebido; o pedido estruturado extraído pelo agente; cada pergunta ao RH e cada resposta; a lista de acessos calculada pela política; a pendência de aprovação e a decisão do gestor; cada chamada aos sistemas (sistema, operação, recurso, tentativa, status HTTP e resultado); e a conclusão ou falha.
 
@@ -30,3 +28,14 @@ A trilha SHALL ser gravada em disco e continuar disponível após reiniciar a AP
 #### Scenario: Consulta após reinício
 - **WHEN** a API é reiniciada
 - **THEN** `GET /pedidos/{id}/trilha` devolve os mesmos itens de antes mais os posteriores
+
+### Requirement: Erros intermediários e decisões humanas
+A trilha SHALL distinguir tentativas recuperáveis de falhas terminais e registrar uma única decisão por aprovação.
+
+#### Scenario: Retentativa recuperada
+- **WHEN** o nó de provisionamento repete e conclui
+- **THEN** o erro intermediário aparece na trilha e o pedido conclui sem etapa `falha`
+
+#### Scenario: Retentativa após aprovação
+- **WHEN** o nó de provisionamento sensível repete após autorização do gestor
+- **THEN** a decisão do gestor aparece exatamente uma vez
