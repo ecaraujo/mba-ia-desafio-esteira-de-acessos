@@ -7,6 +7,37 @@ Revisão estática do código. Não rodei o fluxo do avaliador, porque ele conso
 
 **Como usar este documento (agente desenvolvedor):** conforme o `AGENTS.md`, abra uma nova change do OpenSpec, por exemplo `corrigir-achados-da-revisao`, com uma tarefa por achado. Corrija na ordem de severidade. Cada achado traz o critério de aceite que a tarefa deve verificar. Não altere `dados/`, `nimbus/` nem `testes/`.
 
+## Terceira reavaliação, com o fluxo completo no Gemini real (2026-12-13, base `ed34b1c`)
+
+**Veredito: N3 resolvido. O fluxo completo passou de novo, passos 1 a 11, sem nenhuma falha da aplicação. Não há achado aberto.**
+
+**O que mudou (`683191c`, `ee718aa`, `ed34b1c`):**
+- `esteira/api.py` ganhou a classe `RotaDePedidoPublicado`. As rotas `GET /pedidos/{id}/trilha` e `POST /pedidos/{id}/respostas` chamam `Servico.consultar` antes do handler. Por isso aplicam a mesma regra de publicação do `GET /pedidos/{id}`: 404 durante a abertura, e 404 para ID inexistente antes de decodificar o corpo.
+- O handler customizado de `RequestValidationError` foi removido. Bytes inválidos num pedido publicado agora retornam 400, e num pedido inexistente retornam 404. O enunciado exige apenas o 404 para pedido inexistente, e isso está atendido.
+- Spec `api-de-pedidos` com o novo requisito. Change arquivada em `2026-12-14-alinhar-visibilidade-dos-pedidos`. README atualizado.
+
+**Verificações:**
+- `scripts/testar_achados_revisao.py`: exit 0, com as novas asserções de trilha 404/200 e bytes inválidos.
+  - Observação para o ambiente: no sandbox, o script só rodou com `TMP` apontando para uma pasta gravável. Isso porque o `TemporaryDirectory` usa a pasta temporária do sistema. Não é defeito do código.
+- `openspec validate --specs --strict`: 6/6.
+- `dados/`, `nimbus/`, `testes/` idênticos a `9acdff9`. Nenhum import de `nimbus`, nenhuma leitura de `diretorio.json`, nenhum `.env` ou `.db` versionado.
+
+**Fluxo com Gemini real.** Usei o mesmo roteiro independente da rodada anterior: textos exatos, reset só no passo 1 e API derrubada e subida de novo no passo 7.
+
+| Passo | Resultado |
+|---|---|
+| 2 | Carla concluída. Verificador 0. Escritas sobrepostas entre sistemas. **N3:** o pedido da Carla foi consultado durante a abertura, quando a trilha interna já tinha 1, 2, 3, 6 e 14 eventos. Nesse período, `GET /pedidos/{id}` e `GET /pedidos/{id}/trilha` devolveram **404** em todas as consultas. Após o POST, a trilha devolveu 200 com os 15 eventos desde o início. A única consulta 200/200 durante a espera viu os 15 eventos finais, já publicados antes de a resposta HTTP chegar ao cliente, o que está correto. |
+| 3–4 | Rodrigo: `dado_faltante`, estado vazio. "Jurídico" gera nova pendência sem escrita, e "Dados" conclui. Verificador 0. |
+| 5–6 | Beatriz: `aprovacao` com Sofia Arantes. Sensíveis ausentes. A recusa conclui. `--sem-sensiveis` 0. |
+| 7 | Após o reinício, o GET é idêntico. A aprovação gera só `github infraestrutura` e `nuvem deploy-producao`. Verificador 0. O reenvio recebe 409, sem chamada, sem mudança de estado e sem mudança no pedido. |
+| 8 | Chat 503 ×3 e nuvem 504 confirmados. Renata concluída. Verificador 0. Um registro por canal e um por papel. |
+| 9–10 | Marcos e Priscila desligados (`--desligado` 0). Priscila ficou intacta no passo 9. Os 2 erros 503 do e-mail foram confirmados. Depois do passo 10, os verificadores de Carla, Rodrigo, Tiago e Renata continuam em 0. |
+| 11 | A trilha do Tiago tem `pedido_estruturado`, 1 `decisao_gestor` e 14 `chamada_sistema` com status e resultado. A do Rodrigo tem `pergunta_humana` e `resposta_rh`. O `diretorio-consultas.log` está preenchido. A trilha de um pedido inexistente devolve 404. |
+
+O registro teve 131 chamadas, nenhuma `duplicado`. Os logs da API, antes e depois do reinício, não têm erros.
+
+**Pendente:** nada para o desenvolvedor. Continua valendo a recomendação de validar com uma cota de modelo separada da usada no desenvolvimento.
+
 ## Segunda reavaliação, com o fluxo completo no Gemini real (2026-12-13, base `e0417e4`)
 
 **Veredito: o fluxo completo do enunciado passou, 11 de 11 passos, sem nenhuma falha.**
