@@ -76,3 +76,14 @@ A API SHALL reabrir a mesma pendência do RH quando uma falha transitória de in
 #### Scenario: Consulta durante abertura ou resposta
 - **WHEN** o GET ocorre antes da publicação da primeira resposta ou enquanto uma resposta humana está sendo processada
 - **THEN** a consulta retorna imediatamente 404 na abertura ou 200 com o último resultado publicado na retomada. Outros pedidos continuam consultáveis.
+
+### Requirement: Visibilidade da trilha e precedência da publicação
+As rotas de trilha e resposta SHALL consultar a publicação do ID antes de expor eventos ou decodificar o corpo.
+
+#### Scenario: Trilha durante a abertura
+- **WHEN** o primeiro POST está em andamento e já há eventos internos
+- **THEN** a trilha e o pedido respondem 404 até a publicação, quando a trilha passa a expor os eventos desde o início
+
+#### Scenario: Corpo com codificação inválida
+- **WHEN** chega uma resposta com bytes inválidos para um pedido inexistente
+- **THEN** a API responde 404
