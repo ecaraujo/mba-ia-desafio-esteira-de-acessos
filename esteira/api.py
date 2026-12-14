@@ -2,9 +2,8 @@ from contextlib import asynccontextmanager
 import os
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Request
-from fastapi.exception_handlers import request_validation_exception_handler
-from fastapi.exceptions import RequestValidationError
+from fastapi import APIRouter, Depends, FastAPI, Request
+from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse
 
 from esteira.modelos import AbrirPedido, PedidoPublico, ResponderPedido
@@ -48,15 +47,18 @@ async def resposta_invalida(_: Request, erro: RespostaInvalida):
     return JSONResponse(status_code=422, content={"detail": str(erro)})
 
 
-@app.exception_handler(RequestValidationError)
-async def corpo_invalido(request: Request, erro: RequestValidationError):
-    pedido_id = request.path_params.get("pedido_id")
-    if pedido_id is not None:
-        try:
-            obter_servico(request).repositorio.obter(pedido_id)
-        except PedidoNaoEncontrado as ausente:
-            return await pedido_nao_encontrado(request, ausente)
-    return await request_validation_exception_handler(request, erro)
+class RotaDePedidoPublicado(APIRoute):
+    def get_route_handler(self):
+        processar = super().get_route_handler()
+
+        async def verificar_publicacao(request: Request):
+            await obter_servico(request).consultar(request.path_params["pedido_id"])
+            return await processar(request)
+
+        return verificar_publicacao
+
+
+rotas_publicadas = APIRouter(route_class=RotaDePedidoPublicado)
 
 
 @app.post("/pedidos", status_code=201, response_model=PedidoPublico)
@@ -64,7 +66,7 @@ async def abrir(corpo: AbrirPedido, servico: ServicoAtual):
     return await servico.abrir(corpo.texto)
 
 
-@app.post("/pedidos/{pedido_id}/respostas", response_model=PedidoPublico)
+@rotas_publicadas.post("/pedidos/{pedido_id}/respostas", response_model=PedidoPublico)
 async def responder(pedido_id: str, corpo: ResponderPedido, servico: ServicoAtual):
     return await servico.responder(pedido_id, corpo.pendencia_id, corpo.resposta)
 
@@ -74,6 +76,9 @@ async def consultar(pedido_id: str, servico: ServicoAtual):
     return await servico.consultar(pedido_id)
 
 
-@app.get("/pedidos/{pedido_id}/trilha")
+@rotas_publicadas.get("/pedidos/{pedido_id}/trilha")
 async def trilha(pedido_id: str, servico: ServicoAtual):
     return servico.repositorio.trilha(pedido_id)
+
+
+app.include_router(rotas_publicadas)

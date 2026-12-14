@@ -66,13 +66,17 @@ invocação. Reenvio recebe 409 antes de executar qualquer nó.
 | GET | `/pedidos/{pedido_id}` | 200, cinco campos do contrato |
 | GET | `/pedidos/{pedido_id}/trilha` | 200, lista ordenada |
 
-Pedido inexistente retorna 404; corpo inválido ou tipo de resposta incompatível
-retorna 422, sem consumir a pendência.
+Pedido inexistente retorna 404. Para um pedido publicado, campos inválidos ou
+uma resposta incompatível com a pendência retornam 422. Um corpo JSON com
+codificação de caracteres inválida retorna 400. A pendência continua aberta
+quando a validação da resposta falha.
 No processo único da API, o GET devolve o último estado publicado, inclusive
 durante as retentativas do Gemini. Durante o primeiro POST, o ID só fica
-disponível para consulta quando houver uma primeira resposta (até lá, GET
-devolve 404). Enquanto uma resposta do RH ou do gestor está em processamento,
-GET devolve a versão anterior do pedido. Ao terminar o POST, a nova versão
+disponível para consulta quando houver uma primeira resposta. Até lá, tanto
+o pedido quanto a trilha devolvem 404. Após a publicação, a trilha inclui
+os eventos registrados desde a abertura. A rota de respostas verifica o ID
+antes de decodificar o corpo. Enquanto uma resposta do RH ou do gestor está
+em processamento, GET devolve a versão anterior do pedido. Ao terminar o POST, a nova versão
 fica disponível. Eventos intermediários ficam na trilha como
 `erro_adk`. Uma falha terminal fecha qualquer pendência aberta na mesma
 transação que registra `falhou`.

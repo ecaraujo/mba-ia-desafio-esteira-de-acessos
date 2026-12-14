@@ -130,11 +130,15 @@ async def executar(pasta: Path):
                                               ("Admissão da Carla Mendes.",)).fetchone()[0]
                         async with asyncio.timeout(2):
                             assert (await api.get(f"/pedidos/{pid}")).status_code == 404
+                            assert repo.trilha(pid)
+                            assert (await api.get(f"/pedidos/{pid}/trilha")).status_code == 404
                             assert (await api.get("/pedidos/ausente")).status_code == 404
                             assert (await api.get(f"/pedidos/{pronto['pedido_id']}")).json() == pronto
                         liberar_github.set()
                 carla = abertura.result()
                 assert (await api.get(f"/pedidos/{pid}")).json() == carla
+                trilha = await api.get(f"/pedidos/{pid}/trilha")
+                assert trilha.status_code == 200 and trilha.json() == repo.trilha(pid)
                 etapas = [e["etapa"] for e in repo.trilha(carla["pedido_id"])]
                 assert carla["situacao"] == "concluido" and "erro_adk" in etapas and "falha" not in etapas
 
@@ -158,6 +162,10 @@ async def executar(pasta: Path):
                         r = await api.post(f"/pedidos/{alvo}/respostas", content=corpo,
                                            headers={"Content-Type": "application/json"})
                         assert r.status_code == esperado, (alvo, corpo, r.status_code)
+                for alvo, esperado in (("inexistente", 404), (pid, 400)):
+                    r = await api.post(f"/pedidos/{alvo}/respostas", content=b"\xff",
+                                       headers={"Content-Type": "application/json"})
+                    assert r.status_code == esperado
                 assert not respostas
                 with log_mcp.open("rb") as registro:
                     registro.seek(inicio_log)
