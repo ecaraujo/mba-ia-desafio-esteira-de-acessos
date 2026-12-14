@@ -1,4 +1,9 @@
-"""Regressões do parecer com ADK real, Gemini simulado e simuladores Nimbus exclusivos."""
+"""Usa os serviços Nimbus configurados (por padrão, sistemas em 8100 e MCP em 8765).
+
+O teste simula as respostas do Gemini. O reset dos sistemas ao iniciar e ao
+encerrar restaura os acessos iniciais e apaga o registro de chamadas.
+Execute-o quando o estado de testes manuais puder ser descartado.
+"""
 
 import asyncio
 from contextlib import ExitStack
@@ -83,7 +88,23 @@ async def executar(pasta: Path):
                     await app.state.servico.fechar()
                     app.state.servico = Servico(repo, sessoes)
                 respostas.extend([429, 429, dict(rodrigo, time="dados")])
-                pronto = await responder(inicial, {"texto": "Confirmo Dados"})
+                interpretando = asyncio.Event()
+                continuar = asyncio.Event()
+
+                async def gemini_em_espera(*args, **kwargs):
+                    interpretando.set()
+                    await continuar.wait()
+                    return await transporte_gemini(*args, **kwargs)
+
+                with patch.object(_api_client.BaseApiClient, "_async_request_once", gemini_em_espera):
+                    async with asyncio.TaskGroup() as grupo:
+                        retomada = grupo.create_task(responder(inicial, {"texto": "Confirmo Dados"}))
+                        await asyncio.wait_for(interpretando.wait(), timeout=30)
+                        leitura = await asyncio.wait_for(api.get(f"/pedidos/{inicial['pedido_id']}"), 2)
+                        assert leitura.status_code == 200 and leitura.json() == inicial
+                        continuar.set()
+                pronto = retomada.result()
+                assert (await api.get(f"/pedidos/{pronto['pedido_id']}")).json() == pronto
                 assert pronto["situacao"] == "concluido", pronto
                 assert all(t in instrucoes[-1] for t in ("Rodrigo", "Time de Dados", "Confirmo Dados"))
                 etapas = [e["etapa"] for e in repo.trilha(inicial["pedido_id"])]
@@ -107,12 +128,13 @@ async def executar(pasta: Path):
                         with repo.conectar() as con:
                             pid = con.execute("SELECT id FROM pedidos WHERE texto=?",
                                               ("Admissão da Carla Mendes.",)).fetchone()[0]
-                        consulta = grupo.create_task(api.get(f"/pedidos/{pid}"))
-                        await asyncio.sleep(0)
-                        assert not consulta.done()
+                        async with asyncio.timeout(2):
+                            assert (await api.get(f"/pedidos/{pid}")).status_code == 404
+                            assert (await api.get("/pedidos/ausente")).status_code == 404
+                            assert (await api.get(f"/pedidos/{pronto['pedido_id']}")).json() == pronto
                         liberar_github.set()
                 carla = abertura.result()
-                assert consulta.result().json() == carla
+                assert (await api.get(f"/pedidos/{pid}")).json() == carla
                 etapas = [e["etapa"] for e in repo.trilha(carla["pedido_id"])]
                 assert carla["situacao"] == "concluido" and "erro_adk" in etapas and "falha" not in etapas
 

@@ -68,9 +68,12 @@ invocação. Reenvio recebe 409 antes de executar qualquer nó.
 
 Pedido inexistente retorna 404; corpo inválido ou tipo de resposta incompatível
 retorna 422, sem consumir a pendência.
-No processo único da API, `Servico.consultar` aguarda a execução protegida
-pelo mesmo lock de abertura e resposta. O GET devolve o estado após conclusão,
-pausa humana ou falha terminal. Eventos intermediários ficam na trilha como
+No processo único da API, o GET devolve o último estado publicado, inclusive
+durante as retentativas do Gemini. Durante o primeiro POST, o ID só fica
+disponível para consulta quando houver uma primeira resposta (até lá, GET
+devolve 404). Enquanto uma resposta do RH ou do gestor está em processamento,
+GET devolve a versão anterior do pedido. Ao terminar o POST, a nova versão
+fica disponível. Eventos intermediários ficam na trilha como
 `erro_adk`. Uma falha terminal fecha qualquer pendência aberta na mesma
 transação que registra `falhou`.
 
@@ -238,9 +241,13 @@ uv run python scripts/testar_api.py
 
 Os scripts de sistemas/workflow fazem reset dos serviços: não execute
 durante um pedido real. Os scripts do agente/workflow consomem cota Gemini.
-O ensaio adicional `uv run python scripts/testar_achados_revisao.py` usa
-simuladores Nimbus exclusivos e simula as respostas HTTP do Gemini para
-forçar 429 e 503, verificar a reabertura e testar retentativas de nós.
+**Antes de rodar `uv run python scripts/testar_achados_revisao.py`, termine
+qualquer teste manual cujo estado precise preservar.** O script usa os serviços
+Nimbus já em execução nos endereços configurados (por padrão, sistemas em
+`localhost:8100` e diretório MCP em `localhost:8765/mcp`). Ele chama
+`POST /admin/reset` no início e ao encerrar, restaurando os acessos iniciais
+e apagando o registro de chamadas dos sistemas. As respostas HTTP do Gemini
+são simuladas para testar erros 429 e 503.
 
 `testar_api.py` inicia e encerra sua própria API na porta 8000 (deixe-a livre),
 encerra o processo de verdade e inicia outro durante a aprovação do Tiago,

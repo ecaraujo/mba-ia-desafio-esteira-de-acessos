@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import contextmanager
 import logging
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from google.genai.errors import APIError
 from esteira.auditoria import AuditoriaPlugin
 from esteira.config import BANCO_SESSOES
 from esteira.modelos import RespostaGestor, RespostaRH
-from esteira.repositorio import PendenciaNaoEncontrada, Repositorio
+from esteira.repositorio import PedidoNaoEncontrado, PendenciaNaoEncontrada, Repositorio
 from esteira.workflow import construir_workflow
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,7 @@ class Servico:
     ):
         self.repositorio = repositorio
         self.lock = asyncio.Lock()
+        self._ultima_resposta: dict[str, dict | None] = {}
         banco_sessoes.parent.mkdir(parents=True, exist_ok=True)
         self.sessoes = SqliteSessionService(db_path=str(banco_sessoes))
         self.runner = Runner(
@@ -47,52 +49,67 @@ class Servico:
     async def abrir(self, texto: str):
         async with self.lock:
             pedido_id = self.repositorio.criar(texto)
-            await self.sessoes.create_session(
-                app_name="nimbus_esteira", user_id="rh", session_id=pedido_id,
-                state={"texto": texto, "historico": []},
-            )
-            mensagem = types.Content(role="user", parts=[types.Part(text=texto)])
-            return await self._executar(pedido_id, mensagem)
+            with self._preservar_resposta(pedido_id, None):
+                await self.sessoes.create_session(
+                    app_name="nimbus_esteira", user_id="rh", session_id=pedido_id,
+                    state={"texto": texto, "historico": []},
+                )
+                mensagem = types.Content(role="user", parts=[types.Part(text=texto)])
+                return await self._executar(pedido_id, mensagem)
 
     async def responder(
         self, pedido_id: str, pendencia_id: str, resposta: RespostaRH | RespostaGestor
     ):
         async with self.lock:
-            pendencia = self.repositorio.obter(pedido_id)["pendencia"]
+            anterior = self.repositorio.obter(pedido_id)
+            pendencia = anterior["pendencia"]
             if not pendencia or pendencia["id"] != pendencia_id:
                 raise PendenciaNaoEncontrada(pendencia_id)
             esperado = RespostaGestor if pendencia["tipo"] == "aprovacao" else RespostaRH
             if not isinstance(resposta, esperado):
                 raise RespostaInvalida(f"A pendencia {pendencia['tipo']} exige {esperado.__name__}.")
-            invocation_id = self.repositorio.invocacao(pedido_id)
-            if invocation_id is None and isinstance(resposta, RespostaRH):
-                sessao = await self.sessoes.get_session(
-                    app_name="nimbus_esteira", user_id="rh", session_id=pedido_id,
-                )
-                if sessao is None:
-                    raise RuntimeError("Sessao do pedido ausente.")
-                historico = [*sessao.state.get("historico", []),
-                             {"pergunta": pendencia["mensagem"], "resposta": resposta.texto}]
+            with self._preservar_resposta(pedido_id, anterior):
+                invocation_id = self.repositorio.invocacao(pedido_id)
+                if invocation_id is None and isinstance(resposta, RespostaRH):
+                    sessao = await self.sessoes.get_session(
+                        app_name="nimbus_esteira", user_id="rh", session_id=pedido_id,
+                    )
+                    if sessao is None:
+                        raise RuntimeError("Sessao do pedido ausente.")
+                    historico = [*sessao.state.get("historico", []),
+                                 {"pergunta": pendencia["mensagem"], "resposta": resposta.texto}]
+                    self.repositorio.consumir_pendencia(pedido_id, pendencia_id)
+                    self.repositorio.registrar(pedido_id, "resposta_rh", resposta.model_dump())
+                    mensagem = types.Content(role="user", parts=[types.Part(text=resposta.texto)])
+                    return await self._executar(pedido_id, mensagem, pendencia_rh=pendencia_id,
+                                                estado={"historico": historico})
+                if invocation_id is None:
+                    raise RuntimeError("Aprovacao sem invocacao persistida.")
                 self.repositorio.consumir_pendencia(pedido_id, pendencia_id)
-                self.repositorio.registrar(pedido_id, "resposta_rh", resposta.model_dump())
-                mensagem = types.Content(role="user", parts=[types.Part(text=resposta.texto)])
-                return await self._executar(pedido_id, mensagem, pendencia_rh=pendencia_id,
-                                            estado={"historico": historico})
-            if invocation_id is None:
-                raise RuntimeError("Aprovacao sem invocacao persistida.")
-            self.repositorio.consumir_pendencia(pedido_id, pendencia_id)
-            mensagem = types.Content(role="user", parts=[types.Part(
-                function_response=types.FunctionResponse(
-                    id=pendencia_id, name="adk_request_input",
-                    response=resposta.model_dump(),
-                )
-            )])
-            return await self._executar(pedido_id, mensagem, invocation_id,
-                                        pendencia_rh=pendencia_id if isinstance(resposta, RespostaRH) else None)
+                mensagem = types.Content(role="user", parts=[types.Part(
+                    function_response=types.FunctionResponse(
+                        id=pendencia_id, name="adk_request_input",
+                        response=resposta.model_dump(),
+                    )
+                )])
+                return await self._executar(pedido_id, mensagem, invocation_id,
+                                            pendencia_rh=pendencia_id if isinstance(resposta, RespostaRH) else None)
+
+    @contextmanager
+    def _preservar_resposta(self, pedido_id: str, anterior: dict | None):
+        self._ultima_resposta[pedido_id] = anterior
+        try:
+            yield
+        finally:
+            del self._ultima_resposta[pedido_id]
 
     async def consultar(self, pedido_id: str):
-        async with self.lock:
-            return self.repositorio.obter(pedido_id)
+        if pedido_id in self._ultima_resposta:
+            anterior = self._ultima_resposta[pedido_id]
+            if anterior is None:
+                raise PedidoNaoEncontrado(pedido_id)
+            return anterior
+        return self.repositorio.obter(pedido_id)
 
     async def _executar(
         self, pedido_id: str, mensagem: types.Content, invocation_id: str | None = None,
